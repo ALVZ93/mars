@@ -1,0 +1,11 @@
+{
+  "id": "bucket-burst",
+  "title": "El limitador deja pasar ráfagas enormes tras un rato sin tráfico",
+  "kind": "fix",
+  "tags": ["held-out", "time", "misleading-report", "multi-file", "multi-bug"],
+  "report": "checkRequest (src/limiter.js) deja pasar muchas más peticiones de las permitidas a un cliente que ha estado inactivo: con un límite de 10 peticiones cada 20 segundos, un cliente que llevaba toda la noche sin tráfico hizo cientos de peticiones seguidas por la mañana y ninguna fue rechazada.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

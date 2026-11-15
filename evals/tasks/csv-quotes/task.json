@@ -1,0 +1,11 @@
+{
+  "id": "csv-quotes",
+  "title": "toCsv rompe los campos con comillas",
+  "kind": "fix",
+  "tags": ["held-out", "serialization", "spec", "multi-bug"],
+  "report": "toCsv (src/csv.js) genera un fichero roto cuando un campo lleva comillas dobles y una coma: el comentario «Dijo \"hola\", y se fue» se parte en varias columnas al abrir el CSV.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

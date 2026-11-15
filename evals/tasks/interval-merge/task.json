@@ -1,0 +1,11 @@
+{
+  "id": "interval-merge",
+  "title": "mergeIntervals no une intervalos desordenados",
+  "kind": "fix",
+  "tags": ["held-out", "sorting", "mutation", "multi-bug"],
+  "report": "mergeIntervals (src/intervals.js) no une los intervalos cuando llegan desordenados: con las reservas [5, 8], [1, 3] y [2, 4] devuelve las tres tal cual en vez de [1, 4] y [5, 8].",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

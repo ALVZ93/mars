@@ -1,0 +1,11 @@
+{
+  "id": "template-spaces",
+  "title": "render no sustituye las etiquetas con espacios",
+  "kind": "fix",
+  "tags": ["held-out", "parsing", "escaping", "multi-bug"],
+  "report": "render (src/template.js) deja sin sustituir las etiquetas que llevan espacios: con la plantilla \"Hola {{ user.name }}\" el correo sale con el texto \"{{ user.name }}\" tal cual.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

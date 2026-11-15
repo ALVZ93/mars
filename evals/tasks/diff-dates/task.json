@@ -1,0 +1,11 @@
+{
+  "id": "diff-dates",
+  "title": "diff no detecta cambios de fecha",
+  "kind": "fix",
+  "tags": ["held-out", "equality", "structures", "multi-bug"],
+  "report": "diff (src/diff.js) no detecta los cambios de fecha: al mover el vencimiento de una tarea del 1 de enero al 1 de febrero, diff(antes, despues) devuelve [] y el historial no registra nada.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

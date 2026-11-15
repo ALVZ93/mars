@@ -1,0 +1,11 @@
+{
+  "id": "path-dotdot",
+  "title": "normalizePath pierde los .. iniciales de una ruta relativa",
+  "kind": "fix",
+  "tags": ["held-out", "paths", "edge-cases", "multi-bug"],
+  "report": "normalizePath (src/paths.js) devuelve \"shared/config.json\" para \"../shared/config.json\": se pierde el \"..\" y el import acaba apuntando a otra carpeta.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

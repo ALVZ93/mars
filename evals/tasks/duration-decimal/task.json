@@ -1,0 +1,11 @@
+{
+  "id": "duration-decimal",
+  "title": "parseDuration lee mal las duraciones con decimales",
+  "kind": "fix",
+  "tags": ["held-out", "parsing", "validation", "multi-bug"],
+  "report": "parseDuration (src/duration.js) devuelve 5 horas para \"1.5h\" en vez de hora y media: los recordatorios configurados con decimales saltan a destiempo.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

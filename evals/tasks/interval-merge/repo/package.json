@@ -1,0 +1,8 @@
+{
+  "name": "intervals",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

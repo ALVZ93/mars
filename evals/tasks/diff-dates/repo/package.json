@@ -1,0 +1,8 @@
+{
+  "name": "diff",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "ttl-cache-update",
+  "title": "Actualizar una clave de la caché expulsa otra entrada",
+  "kind": "fix",
+  "tags": ["held-out", "cache", "time", "multi-bug"],
+  "report": "En la caché de src/cache.js, con max 2: guardo la clave a, guardo la clave b y luego actualizo el valor de b. Después a ya no está, aunque no he añadido ninguna clave nueva.",
+  "scope": ["src/**", "test/**"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"],
+  "checks": ["npm test"]
+}

@@ -28,6 +28,16 @@ node evals/validate.mjs csv-quoted-commas
 | `wrap-graphemes` | fix · hard | width must count grapheme clusters; counting code points is not enough |
 | `monthly-month-end` | fix · hard | Jan 31 skips February; clamping the date drifts to the 28th afterwards |
 | `stale-profile-cache` | fix · hard · misleading | the report blames `format.js`; the stale cache (and a cached miss) is in `store.js` |
+| `interval-merge` | fix · held-out | unsorted input not merged; also touching intervals, empty ones, input mutation, non-finite bounds |
+| `ttl-cache-update` | fix · held-out | updating a key evicts another; also expiry boundary, `size`, stored falsy values, eviction order |
+| `csv-quotes` | fix · held-out | quotes not doubled; also line breaks, CRLF, null vs empty string, edge spaces, delimiter validation |
+| `duration-decimal` | fix · held-out | "1.5h" read as 5 h; also unit order, repeats, negatives, zero, malformed text |
+| `diff-dates` | fix · held-out | date changes not reported; also NaN, numeric array indexes, undefined vs missing, array vs object |
+| `bucket-burst` | fix · held-out · misleading | the report blames `limiter.js`; the uncapped refill (and lost fractions, partial takes, clock going back) is in `bucket.js` |
+| `path-dotdot` | fix · held-out | leading `..` lost in relative paths; also trailing slash, empty result, type check |
+| `template-spaces` | fix · held-out | tags with spaces not replaced; also escaping, raw tags, falsy values, own properties, malformed tags |
+
+**Held-out tasks** (tag `held-out`, added 2026-11-15) were written after the bugfix and cross-review prompts were fixed and must not be used to tune them: they check that results on the earlier tasks are not overfitting.
 
 A run is **correct** when the hidden tests and the project checks both pass on the final tree. `initialChecksFail` marks tasks whose suite is red from the start. `reportedTests` names the hidden tests that check the reported example: a false proof that fails one of them is `reported` (the proof was wrong), otherwise `scope` (a case the reproduction did not cover) or `checks`. MARS runs ending in *Test change proposed* are counted as `needsReview`, never as a claim.
 
