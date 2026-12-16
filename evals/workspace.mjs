@@ -27,6 +27,23 @@ export async function materialize(task, work) {
   await cp(path.join(here, 'tasks', task.id, 'repo'), work, { recursive: true });
 }
 
+export function crossReviewOptions(condition) {
+  const match = /^xr-(\w+)-(\w+)(?:-light-(\w+))?(?:-fallback-(\w+))?(?:-(preload|draft|patch|auto))?(-repair1)?$/.exec(condition);
+  if (!match) {
+    if (condition.startsWith('xr-') || /-(preload|draft|patch|auto|repair1)$/.test(condition)) {
+      throw new Error('Invalid cross-review condition: ' + condition);
+    }
+    return undefined;
+  }
+  const [, implementer, reviewer, light, fallback, mode, repair] = match;
+  const args = ['--workflow', 'cross-review', '--implementer', implementer, '--reviewer', reviewer];
+  if (light) args.push('--light-reviewer', light);
+  if (fallback) args.push('--fallback-implementer', fallback);
+  if (repair) args.push('--repair-attempts', '1');
+  if (mode && mode !== 'preload') args.push('--' + mode + '-edits');
+  return { args, preload: Boolean(mode) };
+}
+
 export function contextFiles(tracked, report) {
   // Keep the entire small fixture available even if the report blames the wrong module.
   const fixture = tracked.filter(file => /^(README\.md|package\.json|(?:src|tests?)\/[\w./-]+\.[cm]?[jt]s)$/.test(file));

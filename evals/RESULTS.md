@@ -1,5 +1,25 @@
 # Eval results
 
+## 16 de diciembre de 2026 · Un reintento de Luna antes de recurrir a Sol
+
+Repetimos las dos tareas que [habían requerido a Sol](results/2026-12-16T07-09-00-892Z-27572.jsonl) en la evaluación de seis tareas. Las dos ejecuciones nuevas arrancaron en paralelo, cada una en un proyecto temporal limpio. Ambas pasaron las pruebas del proyecto y las ocultas, obtuvieron aprobación y terminaron sin recurrir a Sol.
+
+| Tarea | Créditos estimados antes → ahora | Tokens antes → ahora | Segundos antes → ahora |
+| --- | ---: | ---: | ---: |
+| [CSV](results/2026-12-16T07-50-58-660Z-4248.jsonl) | 5,850 → 0,273 | 148 978 → 87 545 | 128,811 → 82,423 |
+| [SemVer](results/2026-12-16T07-50-58-660Z-28828.jsonl) | 5,755 → 0,700 | 147 632 → 106 336 | 116,924 → 97,941 |
+
+En estas dos tareas MARS consumió un 91,6 % menos de créditos estimados y un 34,6 % menos de tokens que en la primera ejecución. El tiempo medio bajó de 122,9 a 90,2 s. Sol directo había resuelto ambas en 68,9 s de media por 8,326 créditos en total, frente a los 0,973 de MARS en la repetición.
+
+**Solo CSV usó el reintento.** Luna corrigió el tratamiento de campos vacíos tras fallar una prueba. En la primera ejecución el fallo era distinto, un espacio de más en el resultado esperado. En SemVer las pruebas iniciales pasaron y la corrección vino de la revisión. Con dos casos seleccionados y errores distintos, no podemos atribuir todo el ahorro al reintento. El valor predeterminado sigue siendo cero.
+
+Para repetir las tareas con cuota de modelo, ejecuta el primer comando desde la raíz tras compilar. El segundo recalcula las cifras de los registros publicados sin consumir cuota.
+
+```sh
+node evals/run.mjs --conditions xr-luna-terra-light-luna-fallback-sol-draft-repair1 --prompt contract --timeout 300000 csv-quotes semver-prerelease-order
+node evals/score.mjs --json --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-16T07-50-58-660Z-28828.jsonl evals/results/2026-12-16T07-50-58-660Z-4248.jsonl
+```
+
 ## 16 de diciembre de 2026 · Seis tareas de principio a fin
 
 **Sol directo resolvió 6 de 6 tareas. MARS pasó las pruebas de 5 y cerró 4 con aprobación del revisor.** El flujo de MARS gastó menos créditos, pero incumplió los objetivos de calidad y tiempo. Esta medición incluye implementación, correcciones, verificaciones y revisión. La [comparación de 100 soluciones](synthetic/README.md) mide solo la revisión.

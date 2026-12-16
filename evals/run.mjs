@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { contextFiles, materialize } from './workspace.mjs';
+import { contextFiles, crossReviewOptions, materialize } from './workspace.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, '..', 'dist', 'apps', 'cli', 'src', 'index.js');
@@ -172,15 +172,10 @@ for (let sample = 1; sample <= samples; sample++) for (const id of ids) {
     process.stderr.write(`▶ ${sample}/${samples} · ${id} · ${condition}\n`);
     let row;
     try {
-      const draft = condition.endsWith('-draft');
-      const patch = condition.endsWith('-patch');
-      const auto = condition.endsWith('-auto');
-      const preload = auto || draft || patch || condition.endsWith('-preload');
-      const crossReview = condition.replace(/-(?:preload|draft|patch|auto)$/, '').match(/^xr-(\w+)-(\w+)(?:-light-(\w+))?(?:-fallback-(\w+))?$/);
-      if (preload && !crossReview) throw new Error('Preload requires a cross-review condition');
-      const files = preload ? contextFiles(git(work, 'ls-files', '-z').split('\0').filter(Boolean), task.report) : [];
+      const crossReview = crossReviewOptions(condition);
+      const files = crossReview?.preload ? contextFiles(git(work, 'ls-files', '-z').split('\0').filter(Boolean), task.report) : [];
       const isMars = condition.startsWith('mars') || Boolean(crossReview);
-      const marsRun = !isMars ? undefined : crossReview ? runMars(task, work, ['--workflow', 'cross-review', '--implementer', crossReview[1], '--reviewer', crossReview[2], ...(crossReview[3] ? ['--light-reviewer', crossReview[3]] : []), ...(crossReview[4] ? ['--fallback-implementer', crossReview[4]] : []), ...(auto ? ['--auto-edits'] : draft ? ['--draft-edits'] : patch ? ['--patch-edits'] : []), ...files.flatMap(file => ['--context-file', file])])
+      const marsRun = !isMars ? undefined : crossReview ? runMars(task, work, [...crossReview.args, ...files.flatMap(file => ['--context-file', file])])
         : runMars(task, work, condition === 'mars' ? undefined : ['--workflow', 'bugfix', '--engine', condition.slice('mars-'.length)]);
       if (!marsRun && !engines[condition]) throw new Error(`Unknown condition: ${condition}`);
       const result = marsRun ? await finishMars(work, marsRun) : engines[condition](task, work);
