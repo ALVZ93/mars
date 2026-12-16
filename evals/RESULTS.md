@@ -1,5 +1,55 @@
 # Eval results
 
+## 16 de diciembre de 2026 · Diez tareas con Luna en dos sesiones
+
+**MARS ajustado consumió un 93,34 % menos de créditos estimados que Sol directo y tardó un 15,88 % más de media.** Fue más rápido en siete tareas. Las tres estrategias pasaron todas las pruebas del proyecto y las ocultas. La revisión de LRU quedó abierta en las dos tandas de MARS. El objetivo conjunto de tiempo, coste y calidad sigue pendiente.
+
+| Métrica | Sol directo | MARS inicial | MARS ajustado |
+| --- | ---: | ---: | ---: |
+| Pruebas superadas | 10/10 | 10/10 | 10/10 |
+| Aprobaciones del revisor | No aplica | 9/10 | 9/10 |
+| Créditos estimados totales | 37,1918 | 3,1721 | 2,4754 |
+| Tokens totales | 1.114.362 | 925.869 | 701.791 |
+| Tiempo medio (s) | 64,41 | 86,86 | 74,64 |
+| Mediana (s) | 59,96 | 90,03 | 67,52 |
+
+| Tarea | Sol (s) | Inicial (s) | Ajustado (s) | Llamadas de MARS ajustado |
+| --- | ---: | ---: | ---: | ---: |
+| lru-cache-recency | 53,18 | 90,91 | 104,12 | 4 |
+| money-half-away | 54,95 | 60,53 | 115,12 | 4 |
+| retry-async-rejection | 51,15 | 28,95 | 47,38 | 2 |
+| monthly-month-end | 54,54 | 40,24 | 43,83 | 2 |
+| duration-decimal | 78,71 | 144,04 | 69,82 | 2 |
+| interval-merge | 57,89 | 40,57 | 39,26 | 2 |
+| mars-review-verdict | 86,91 | 112,96 | 70,68 | 2 |
+| csv-quotes | 64,12 | 89,15 | 56,15 | 2 |
+| semver-prerelease-order | 62,02 | 113,14 | 134,88 | 5 |
+| mars-eval-cost | 80,66 | 148,06 | 65,21 | 2 |
+
+Las siete tareas que cerraron en dos llamadas fueron más rápidas que Sol. En las otras tres, la revisión pidió cambios. En SemVer señaló pérdida de precisión con identificadores numéricos grandes y en redondeo detectó un posible desbordamiento. En LRU quedó pendiente qué ocurre al reducir la capacidad de una caché existente. Ninguna de las veinte ejecuciones de MARS recurrió a Sol. La configuración sigue siendo opcional.
+
+### Método y registros
+
+Se repitieron las seis tareas anteriores y se añadieron cuatro sobre caché LRU, redondeo, reintentos asíncronos y fin de mes. Cada ejecución usó un proyecto temporal independiente con las pruebas ocultas fuera del alcance del modelo. El tiempo incluye los turnos, las correcciones y las verificaciones internas. Excluye la preparación y la calificación externa.
+
+En los cuatro lotes iniciales se alternó qué estrategia empezaba. Se usó [ecf25ac](https://github.com/ALVZ93/mars/tree/ecf25ac) con Luna en sesiones separadas para implementar y revisar, un reintento tras fallar las pruebas y Sol de respaldo. Se volvió a ejecutar MARS tras ajustar las instrucciones y suministrar los archivos actualizados al corregir. Ambas tandas usaron `xr-luna-luna-fallback-sol-draft-repair1`. Sol directo usó `baseline` con `--prompt contract`. El límite fue de 300 s.
+
+| Tanda | Registros |
+| --- | --- |
+| MARS inicial y Sol | [Lote 1](results/2026-12-16T12-48-15-832Z-37464.jsonl) · [Lote 2](results/2026-12-16T12-48-16-518Z-9124.jsonl) · [Lote 3](results/2026-12-16T12-50-08-411Z-20252.jsonl) · [Lote 4](results/2026-12-16T12-50-09-457Z-30112.jsonl) |
+| MARS ajustado | [Lote 1](results/2026-12-16T12-58-34-180Z-20664.jsonl) · [Lote 2](results/2026-12-16T12-58-34-255Z-42540.jsonl) · [Lote 3](results/2026-12-16T12-58-31-597Z-42584.jsonl) · [Lote 4](results/2026-12-16T12-58-33-700Z-36788.jsonl) |
+
+Hay una observación por estrategia y tarea. Las tandas se solaparon parcialmente y la carga pudo variar. Reutilizamos las mismas diez mediciones de Sol. Estas cifras no aíslan el efecto del cambio de instrucciones ni garantizan el mismo tiempo en otra ejecución.
+
+### Recalcular sin consumir cuota
+
+El objetivo es ahorrar al menos un 91,6 % de créditos estimados por acierto frente a Sol directo, sin aumentar el tiempo medio ni perder calidad. El 91,6 % anterior comparaba dos ejecuciones de MARS. Aquí usamos Sol como referencia. El evaluador devuelve 1 si falla algún criterio. Se usan las [tarifas guardadas](codex-credits-2026-12-13.json).
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 91.6 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-16T12-48-15-832Z-37464.jsonl evals/results/2026-12-16T12-48-16-518Z-9124.jsonl evals/results/2026-12-16T12-50-08-411Z-20252.jsonl evals/results/2026-12-16T12-50-09-457Z-30112.jsonl
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 91.6 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json --baseline-from evals/results/2026-12-16T12-48-15-832Z-37464.jsonl --baseline-from evals/results/2026-12-16T12-48-16-518Z-9124.jsonl --baseline-from evals/results/2026-12-16T12-50-08-411Z-20252.jsonl --baseline-from evals/results/2026-12-16T12-50-09-457Z-30112.jsonl evals/results/2026-12-16T12-58-34-180Z-20664.jsonl evals/results/2026-12-16T12-58-34-255Z-42540.jsonl evals/results/2026-12-16T12-58-31-597Z-42584.jsonl evals/results/2026-12-16T12-58-33-700Z-36788.jsonl
+```
+
 ## 16 de diciembre de 2026 · Un reintento de Luna antes de recurrir a Sol
 
 Repetimos las dos tareas que [habían requerido a Sol](results/2026-12-16T07-09-00-892Z-27572.jsonl) en la evaluación de seis tareas. Las dos ejecuciones nuevas arrancaron en paralelo, cada una en un proyecto temporal limpio. Ambas pasaron las pruebas del proyecto y las ocultas, obtuvieron aprobación y terminaron sin recurrir a Sol.

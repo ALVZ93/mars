@@ -1,10 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { score } from '../evals/score.mjs';
 
 const run = { status: 'completed', condition: 'xr-a-b', model: 'a', correct: true, tokensKnown: true, tokens: 150,
   usage: [{ model: 'a', inputTokens: 90, outputTokens: 10 }, { model: 'b', inputTokens: 40, outputTokens: 10 }] };
 const prices = { a: { input: 1, output: 2 }, b: { input: 2, output: 6 } };
+
+test('baseline reuse excludes earlier candidates and rejects mixed controls', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'mars-score-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const candidate = { ...run, task: 't', seconds: 5 };
+  const reference = { ...candidate, condition: 'baseline', seconds: 10 };
+  await writeFile(join(dir, 'new'), JSON.stringify(candidate));
+  await writeFile(join(dir, 'mixed'), [reference, { ...candidate, seconds: 99 }].map(row => JSON.stringify(row)).join('\n'));
+  const cli = fileURLToPath(new URL('../evals/score.mjs', import.meta.url));
+  const compare = (source, input) => spawnSync(process.execPath, [cli, '--json', '--against', 'a', '--baseline-from', source, input], { cwd: dir, encoding: 'utf8' });
+  const result = compare('mixed', 'new');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout)[0].slowdownPct, -50);
+  assert.match(compare('mixed', 'mixed').stderr, /Cannot mix inline baselines/);
+  assert.match(compare('new', 'new').stderr, /No baseline/);
+});
 
 test('lower credit cost alone cannot satisfy simultaneous time and token targets', () => {
   const base = { ...run, condition: 'baseline', task: 't', seconds: 10 };

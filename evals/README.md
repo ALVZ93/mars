@@ -4,6 +4,8 @@
 
 Append `-repair1` to a cross-review condition (after any edit mode) to give the implementer one retry after a failed check before fallback. This passes `--repair-attempts 1` and leaves other conditions unchanged.
 
+To compare a later run against an existing control, pass `--baseline-from mixed.jsonl` to `score.mjs` once per earlier log. Only the baseline rows from those files are reused. Supply candidate-only logs as positional arguments. Use the same tasks, prompt, model and prices, and report any timing differences between batches.
+
 The [synthetic review lab](synthetic/README.md) contains 100 JavaScript solutions, their original Terra decisions and an offline report generator. Run `node evals/synthetic/run.mjs` to validate the cases without using model quota.
 
 ## Reviewer replay

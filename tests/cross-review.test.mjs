@@ -194,6 +194,28 @@ for (const mode of ['patch', 'draft']) test(`auto selects and records ${mode} in
   assert.equal(receiptVerdict(instance.lastRun).ok, true);
 });
 
+test('draft repair receives the applied files and delegates full checks to MARS', async t => {
+  const root = await isolatedProject(t);
+  const implementer = fakeEngine('i', [
+    { output: { summary: 'wrong edit', edits: [
+      { path: 'calc.mjs', content: BUGGY.replace('a - b', 'a * b') },
+      { path: 'calc.test.mjs', content: 'if (add(2, 3) !== 5) throw Error();' },
+    ] } },
+    { write: { 'calc.mjs': FIXED }, output: { summary: 'fixed' } },
+  ]);
+  const reviewer = fakeEngine('r', [{ output: APPROVE }]);
+  const instance = await mars(t, root, implementer, reviewer,
+    { draftEdits: true, contextFiles: ['calc.mjs', 'calc.test.mjs'] },
+    { isolation: 'worktree', verificationCommands: ['node calc.test.mjs'], maxRepairAttempts: 1 });
+  await instance.runWorkflow('cross-review', 'fix addition');
+  const { prompt } = implementer.prompts[1];
+  assert.match(prompt, /a \* b/);
+  assert.match(prompt, /add\(2, 3\) !== 5/);
+  assert.match(prompt, /MARS will run the full project checks/);
+  assert.equal(instance.lastRun.verifications.length, 2);
+  assert.equal(receiptVerdict(instance.lastRun).ok, true);
+});
+
 test('focused syntax repair recognizes Node diagnostics and excludes JSON errors', () => {
   const message = 'SyntaxError [Error]: missing ) after argument list';
   assert.equal(syntaxDiagnostic('failed\r\n  ' + message + '\r\nstack'), message);
@@ -274,6 +296,8 @@ for (const auto of [false, true]) test(`${auto ? 'auto draft' : 'patch'} correct
   assert.match(reviewer.prompts[1].prompt, /Math.round/);
   for (const { prompt } of reviewer.prompts) assert.match(prompt, /Do not reread supplied files/);
   assert.match(reviewer.prompts[1].prompt, /trace its input through the current code/);
+  assert.match(reviewer.prompts[1].prompt, /Lines outside hunks are unchanged/);
+  assert.match(reviewer.prompts[1].prompt, /Verify any claimed deletion against the current file/);
   assert.equal(instance.lastRun.verifications.length, 2);
   assert.equal(receiptVerdict(instance.lastRun).ok, true);
   assert.equal(await readFile(path.join(root, 'calc.mjs'), 'utf8'), BUGGY);

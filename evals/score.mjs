@@ -81,14 +81,21 @@ export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, 
 
 if (import.meta.main) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    'baseline-from': { type: 'string', multiple: true, default: [] },
     'min-token-saving': { type: 'string' },
     prices: { type: 'string' }, json: { type: 'boolean' }, against: { type: 'string' }, 'min-saving': { type: 'string' }, 'max-slowdown': { type: 'string' },
   } });
   if (!positionals.length) throw new Error('Usage: node evals/score.mjs [--prices rates.json] [--json] results.jsonl ...');
   const prices = values.prices ? JSON.parse(await readFile(values.prices, 'utf8')) : {};
-  const rows = [];
-  for (const file of positionals) {
-    for (const line of (await readFile(file, 'utf8')).split(/\r?\n/)) if (line.trim()) rows.push(JSON.parse(line));
+  const load = async file => (await readFile(file, 'utf8')).split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line));
+  const rows = (await Promise.all(positionals.map(load))).flat();
+  if (values['baseline-from'].length && rows.some(row => row.condition === 'baseline')) {
+    throw new Error('Cannot mix inline baselines with --baseline-from');
+  }
+  for (const file of values['baseline-from']) {
+    const baseline = (await load(file)).filter(row => row.condition === 'baseline');
+    if (!baseline.length) throw new Error(`No baseline in ${file}`);
+    rows.push(...baseline);
   }
   const thresholds = [values['min-saving'], values['max-slowdown'], values['min-token-saving']];
   const enforce = thresholds.some(value => value !== undefined);
