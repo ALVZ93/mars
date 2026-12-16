@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm, lstat } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, lstat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -202,6 +202,8 @@ test('isolation: apply ignores diff.noprefix and writes the right paths', async 
 test('isolation: MCP servers start inside the worktree, not the user tree', async t => {
   const root = await repo(t);
   const scripts = await fixture(t);
+  const alias = path.join(scripts, 'source-alias');
+  await symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
   const server = path.join(scripts, 'server.mjs');
   await writeFile(server, [
     "import { writeFileSync } from 'node:fs';",
@@ -215,12 +217,14 @@ test('isolation: MCP servers start inside the worktree, not the user tree', asyn
     '});',
   ].join('\n'));
   const mars = await createMars({ workspace: root, provider: new FakeProvider([answer()]), model: 'fake', includeProjectContext: false, isolation: 'worktree', sessionId: 'run-mcp',
-    mcpServers: [{ name: 'cwd', command: process.execPath, args: [server], cwd: root, timeoutMs: 5000 }] });
+    mcpServers: [{ name: 'cwd', command: process.execPath, args: [server], cwd: alias, timeoutMs: 5000 }] });
   // Close before fixture cleanup: Windows cannot remove a directory that is a live process's cwd.
   try {
     await assert.rejects(lstat(path.join(root, 'mcp-marker.txt')), { code: 'ENOENT' });
     assert.ok(await readFile(path.join(mars.isolation.root, 'mcp-marker.txt'), 'utf8'));
   } finally { await mars.close(); }
+  await discardIsolatedRun(alias, 'run-mcp');
+  await assert.rejects(lstat(mars.isolation.root), { code: 'ENOENT' });
 });
 
 test('isolation: resumed sessions stay isolated and fail once the run was discarded', async t => {

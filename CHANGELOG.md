@@ -4,6 +4,11 @@ Todos los cambios relevantes se documentarán aquí. El proyecto sigue [Semantic
 
 ## [Unreleased]
 
+### Fixed
+
+- MARS resuelve las rutas equivalentes de los directorios temporales al descartar una ejecución aislada y al iniciar servidores MCP dentro de la copia de trabajo.
+- Se actualiza la versión mínima de Zod a 4.6.6.
+
 ### Added
 
 - Laboratorio de revisión con 100 variantes de JavaScript, pruebas locales y mediciones reproducibles de consumo.

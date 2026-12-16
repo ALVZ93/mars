@@ -12,7 +12,7 @@ process.env.MARS_WORKTREES_DIR ??= (await import('node:fs')).mkdtempSync((await 
 async function setup(t, permissions = new Permissions('deny')) {
   const temp = await mkdtemp(path.join(tmpdir(), 'mars-test-'));
   assert.equal(path.dirname(temp), tmpdir());
-  t.after(() => rm(temp, { recursive: true, force: true }));
+  t.after(() => rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const root = path.join(temp, 'workspace');
   await mkdir(root);
   const workspace = await Workspace.open(root);
@@ -90,13 +90,24 @@ test('approved platform shell returns output, nonzero exit and bounded output', 
 });
 test('shell timeout and cancellation terminate running commands', async t => {
   const { execute, root } = await setup(t, new Permissions('allow'));
-  await writeFile(path.join(root, 'wait.cjs'), 'setTimeout(() => {}, 30000);');
+  const ready = path.join(root, 'ready');
+  await writeFile(path.join(root, 'wait.cjs'), "require('node:fs').writeFileSync('ready', String(process.pid)); setTimeout(() => {}, 30000);");
   const startedAt = Date.now();
-  assert.equal((await execute('shell', { command: 'node wait.cjs', cwd: null, timeout: 100 })).error, 'TimeoutError');
+  // Avoid racing PowerShell startup with the child-process snapshot taken by taskkill.
+  const timeout = process.platform === 'win32' ? 2000 : 500;
+  assert.equal((await execute('shell', { command: 'node wait.cjs', cwd: null, timeout })).error, 'TimeoutError');
+  await rm(ready, { force: true });
   const controller = new AbortController();
   const run = execute('shell', { command: 'node wait.cjs', cwd: null, timeout: 10000 }, controller.signal);
-  setTimeout(() => controller.abort(), 100);
+  const deadline = Date.now() + 5000;
+  let pid;
+  while (!pid && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 30));
+    pid = Number(await readFile(ready, 'utf8').catch(() => ''));
+  }
+  controller.abort();
   await assert.rejects(run, { code: 'CancelledError' });
+  assert.ok(pid, 'the nested command started before cancellation');
   assert.ok(Date.now() - startedAt < 10_000, 'shell termination must not wait for the child command timeout');
 });
 test('shell environment uses an allowlist rather than inheriting credentials or runtime injection', () => {

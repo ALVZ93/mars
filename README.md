@@ -33,7 +33,7 @@ mars run "La página 1 muestra los elementos de la página 2" --workflow bugfix 
 
 ### Controlar el coste por tarea
 
-El [laboratorio sintético](evals/synthetic/README.md) incluye 100 revisiones de Terra y sus registros de consumo. Detectó los 50 fallos introducidos y pidió cambios en cuatro soluciones que las pruebas originales consideraban válidas. Las [comparaciones de coste y tiempo](evals/RESULTS.md) detallan las limitaciones de cada muestra.
+El [laboratorio sintético](evals/synthetic/README.md) compara Luna y Terra sobre las mismas 100 soluciones. Ambos detectaron los 50 fallos introducidos. Luna consumió 5,60 créditos estimados y Terra 46,51 en la fase de revisión. Las [comparaciones de coste y tiempo](evals/RESULTS.md) detallan las limitaciones de cada muestra.
 
 Para dar al implementador un intento de reparación antes de recurrir al agente de respaldo, usa `--repair-attempts 1`. El valor predeterminado sigue siendo cero.
 

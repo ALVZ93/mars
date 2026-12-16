@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, rm, rmdir, symlink, unlink } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, realpath, rm, rmdir, symlink, unlink } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { MarsError } from '../../core/src/index.js';
@@ -84,7 +84,8 @@ async function repository(source: string): Promise<{ top: string; common: string
   if (head.code !== 0) throw new MarsError('ConfigurationError', 'Isolated runs require at least one commit.');
   const top = (await git(source, ['rev-parse', '--show-toplevel'])).stdout.trim();
   const common = path.resolve(source, (await git(source, ['rev-parse', '--git-common-dir'])).stdout.trim());
-  return { top: path.resolve(top), common };
+  // Git, the CLI and the SDK can spell the same temp path differently on macOS and Windows.
+  return { top: await realpath(top), common: await realpath(common) };
 }
 
 /** Preconditions to start or resume a run; listing, diffing and discarding stay available regardless. */
@@ -165,7 +166,11 @@ export async function openIsolatedWorkspace(source: string, id: string, options:
   validId(id);
   const { top, common } = await repository(source);
   await assertIsolatable(top);
-  const relative = path.relative(top, path.resolve(source));
+  source = await realpath(source);
+  const relative = path.relative(top, source);
+  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    throw new MarsError('ConfigurationError', 'Workspace must be inside the repository.');
+  }
   const worktree = await worktreePath(common, id);
   let base = await resolveRef(top, ref(id, 'base'));
   if (!base) {
@@ -250,7 +255,7 @@ export async function discardIsolatedRun(source: string, id: string): Promise<vo
   const run = await requireRun(source, id);
   const worktree = await worktreePath(run.common, id);
   if (await exists(worktree)) {
-    await unlinkDependencies(path.join(worktree, path.relative(run.top, path.resolve(source))));
+    await unlinkDependencies(path.join(worktree, path.relative(run.top, await realpath(source))));
     await unlinkDependencies(worktree);
     await git(run.top, ['worktree', 'remove', '--force', worktree]);
   }

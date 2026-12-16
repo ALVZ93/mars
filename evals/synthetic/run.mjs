@@ -7,7 +7,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { values } = parseArgs({options:{ live:{type:'string'}, sdk:{type:'string'}, offset:{type:'string',default:'0'} }});
+const { values } = parseArgs({options:{ live:{type:'string'}, sdk:{type:'string'}, offset:{type:'string',default:'0'}, reviewer:{type:'string',default:'terra'} }});
+assert.ok(['terra','luna'].includes(values.reviewer));
 const n = Number(values.live ?? 0), offset = Number(values.offset);
 assert.ok(Number.isInteger(n) && n >= 0 && Number.isInteger(offset) && offset >= 0 && n + offset <= 100);
 assert.equal(cases.length,25);
@@ -46,8 +47,8 @@ assert.ok(values.sdk,'Provide the absolute path to the built MARS dist folder vi
 const load = file => import(pathToFileURL(path.resolve(values.sdk,'packages/sdk/src',file)));
 const {createMars} = await load('index.js');
 const {codexEngine,FakeProvider} = await load('internal.js');
-const log = new URL('./live-'+new Date().toISOString().replace(/[:.]/g,'-')+'.jsonl',import.meta.url);
-const reviewer = codexEngine({model:'gpt-5.6-terra'});
+const log = new URL('./'+values.reviewer+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+process.pid+'.jsonl',import.meta.url);
+const reviewer = codexEngine({model:'gpt-5.6-'+values.reviewer});
 console.log(log.pathname);
 for (const key of Object.keys(process.env)) if (key.startsWith('GIT_') || key.startsWith('MARS_')) delete process.env[key];
 process.env.GIT_CONFIG_NOSYSTEM='1';
@@ -74,7 +75,7 @@ for(const task of tasks.slice(offset,offset+n)){
     mars=await createMars({workspace:root,provider:new FakeProvider([]),model:'unused',includeProjectContext:false,
       isolation:'worktree',shellPolicy:'allow',verificationCommands:['node solve.test.mjs'],
       budget:{maxModelRequests:2,maxDurationMs:120000},
-      crossReview:{implementer:{name:'fixture',engine:implementation},reviewer:{name:'terra',engine:reviewer},
+      crossReview:{implementer:{name:'fixture',engine:implementation},reviewer:{name:values.reviewer,engine:reviewer},
         contextFiles:['solve.mjs','solve.test.mjs'],draftEdits:true,rounds:0}});
     const start=performance.now();
     try {

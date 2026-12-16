@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { runAgent, MarsError, checkAbort } from '../../core/src/index.js';
 import type { AgentEvent, AgentMessage, EventSink, ModelProvider, ModelDescriptor } from '../../core/src/index.js';
@@ -127,8 +127,9 @@ export async function createMars(options: MarsOptions) {
   /** Execution root: the isolated worktree when enabled, otherwise the user's workspace. */
   const workspace = isolated ? await Workspace.open(isolated.root) : sourceWorkspace;
   /** Maps a path inside the user's workspace to the execution root; other paths are left untouched. */
-  const executionPath = (input = sourceWorkspace.root) => {
-    const relative = path.relative(sourceWorkspace.root, path.resolve(sourceWorkspace.root, input));
+  const executionPath = async (input = sourceWorkspace.root) => {
+    const absolute = path.resolve(sourceWorkspace.root, input);
+    const relative = path.relative(sourceWorkspace.root, await realpath(absolute).catch(() => absolute));
     return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? input : path.join(workspace.root, relative);
   };
   if (options.knowledgeStore && (await Workspace.open(options.knowledgeStore.workspace)).root !== sourceWorkspace.root) throw new MarsError('ConfigurationError', 'Knowledge store belongs to another workspace.');
@@ -149,7 +150,7 @@ export async function createMars(options: MarsOptions) {
   const mcpToolList: import('../../core/src/index.js').Tool[] = [];
   try {
     for (const server of options.mcpServers ?? []) {
-      const connected = await connectMcpTools(isolated ? { ...server, cwd: executionPath(server.cwd) } : server);
+      const connected = await connectMcpTools(isolated ? { ...server, cwd: await executionPath(server.cwd) } : server);
       mcpClients.push(connected.client);
       mcpToolList.push(...connected.tools);
     }

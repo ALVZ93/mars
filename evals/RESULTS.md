@@ -1,5 +1,9 @@
 # Eval results
 
+## 2026-12-16 — Paired synthetic code review
+
+Across the [same 100 small JavaScript solutions](synthetic/README.md), Luna matched 97 original labels and Terra matched 96. Both flagged all 50 seeded defects. Luna used 1,576,037 tokens and 5.5998 estimated credits vs 1,819,137 and 46.51283 for Terra. The 87.96% credit reduction applies only to review. Implementation was scripted. Each model saw each variant once and cache rates differed. Confirming every Luna objection with Terra would have matched 98 labels at 30.8016 estimated credits and 23.35 seconds per case in an offline simulation.
+
 ## 2026-12-13 — Reviewer replay
 
 Terra reviewed the same two scripted patches on the pinned MARS source tree. Visible checks passed both patches. Hidden tests rejected the first for dropping a system instruction sharing the marker prefix and accepted the second, which compares exact text. All three reviews requested changes and then approved. The automatic score measures that sequence only. We also inspected the proposed fixes.
