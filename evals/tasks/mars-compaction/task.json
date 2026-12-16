@@ -1,0 +1,12 @@
+{
+  "id": "mars-compaction",
+  "title": "Los avisos de compactación se acumulan en sesiones largas",
+  "snapshot": "mars-source-v1",
+  "kind": "fix",
+  "tags": ["real-source", "context", "regression"],
+  "report": "En packages/core/src/compaction.ts, varias compactaciones de una sesión vuelven a insertar el aviso de contexto y consumen espacio. Conserva una sola copia del aviso de MARS, incluso con historiales antiguos que ya lo duplican. Preserva las demás instrucciones, la última tarea y los ciclos de herramientas completos. Añade una regresión en test/compaction.test.mjs.",
+  "scope": ["packages/core/src/compaction.ts", "test/compaction.test.mjs"],
+  "checks": ["node --test test/compaction.test.mjs"],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": ["reported case"]
+}

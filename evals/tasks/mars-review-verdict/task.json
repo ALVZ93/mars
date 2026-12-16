@@ -1,0 +1,22 @@
+{
+  "id": "mars-review-verdict",
+  "kind": "fix",
+  "scope": [
+    "src/**",
+    "test/**"
+  ],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": [
+    "reported case"
+  ],
+  "checks": [
+    "node --test test/*.test.mjs"
+  ],
+  "title": "Una revisión contradictoria desbloquea dependencias",
+  "tags": [
+    "multi-file",
+    "mars",
+    "regression"
+  ],
+  "report": "Una tarea con checks verdes se ha aceptado aunque el revisor devolvió changes sin hallazgos. El recibo publicado también muestra Verified. Corrige el flujo y la lectura de informes históricos."
+}

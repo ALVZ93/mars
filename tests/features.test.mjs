@@ -65,6 +65,19 @@ test('the task carries acceptance scenarios, the spec and the Definition of Done
   assert.match(task, /Definition of done:/);
 });
 
+test('mars next: green checks alone cannot unlock a dependent feature', async t => {
+  const root = await project(t, list([{ id: 'one', title: 'One' }, { id: 'two', title: 'Two', dependsOn: ['one'] }]));
+  let calls = 0;
+  await runNextFeatures(root, { maxFeatures: 2, maxAttempts: 2, gate: [], async runFeature() {
+    calls++;
+    return { report: report('approve', { reviews: [] }) };
+  } });
+  assert.equal(calls, 1);
+  const { features } = await stored(root);
+  assert.equal(features[0].evidence.verdict, 'Missing review');
+  assert.deepEqual(features.map(item => item.status), ['in_progress', 'not_started']);
+});
+
 test('mars next loop: accepted continues, open findings stop as passing, evidence and receipt are recorded', async t => {
   const root = await project(t, list([{ id: 'one', title: 'One', verify: ['node one.js'] }, { id: 'two', title: 'Two', dependsOn: ['one'], spec: 'spec.md' }, { id: 'three', title: 'Three' }]));
   await writeFile(path.join(root, 'spec.md'), 'Two must do X.');

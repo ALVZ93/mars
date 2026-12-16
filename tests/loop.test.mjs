@@ -8,6 +8,24 @@ const call = (id = 'c1') => ({ role: 'assistant', content: '', toolCalls: [{ id,
 const executor = { schemas: () => [], execute: async () => ({ content: 'contents' }) };
 const run = (steps, extra = {}) => runAgent({ provider: new FakeProvider(steps), model: 'scripted', messages: [{ role: 'user', content: 'Task' }], tools: executor, ...extra });
 
+test('repeated compaction keeps one marker and preserves related instructions', () => {
+  const system = content => ({ role: 'system', content });
+  const user = content => ({ role: 'user', content });
+  const first = compactHistory([system('rules'), user('one'), user('two'), user('three')], 500);
+  const marker = first[1];
+  const similar = system(marker.content + ' Additional instructions.');
+  const second = compactHistory([...first, similar, marker, user('four'), user('five'), user(marker.content)], 500);
+  assert.deepEqual(second, [system('rules'), marker, similar, user(marker.content)]);
+  assert.deepEqual(compactHistory([...second, marker], 500), second);
+  const required = [system('x'.repeat(1000)), user('latest')];
+  assert.deepEqual(compactHistory(required, 100), required);
+  let history = [system('rules')];
+  for (let turn = 0; turn < 6; turn++) {
+    history = compactHistory([...history, user('old'.repeat(1000)), user('next'), user(String(turn))], 500);
+    assert.deepEqual(history, [system('rules'), marker, user(String(turn))]);
+  }
+});
+
 test('compaction drops old tool cycles within the current task without orphaning results', () => {
   const messages = [
     { role: 'system', content: 'instructions' },

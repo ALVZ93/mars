@@ -48,7 +48,12 @@ try {
   assert.equal((await run(npx, ['--no-install', 'mars', '--version'], consumer)).stdout.trim(), expectedVersion);
 
   const sdkSmoke = path.join(consumer, 'sdk-smoke.mjs');
-  await writeFile(sdkSmoke, "import * as sdk from '@alvz93/mars';\nif (typeof sdk.createMars !== 'function' || typeof sdk.MarsError !== 'function') process.exit(1);\nif (JSON.stringify(Object.keys(sdk).sort()) !== JSON.stringify(['MarsError', 'createMars'])) process.exit(1);\n");
+  await writeFile(sdkSmoke, `import assert from 'node:assert/strict';
+import * as sdk from '@alvz93/mars';
+const expected = ['FileKnowledgeStore', 'MarsError', 'claudeEngine', 'codexEngine', 'createMars', 'receiptVerdict', 'renderReceipt'];
+assert.deepEqual(Object.keys(sdk).sort(), expected);
+for (const name of expected) assert.equal(typeof sdk[name], 'function', name);
+`);
   await run(process.execPath, [sdkSmoke], consumer);
 
   const globalRoot = path.join(root, 'global');

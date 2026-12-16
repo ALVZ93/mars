@@ -24,15 +24,65 @@ mars run "La página 1 muestra los elementos de la página 2" --workflow bugfix 
 - **Prueba de arreglo.** El agente escribe un test que reproduce el bug. MARS exige que falle antes del arreglo, que el fallo venga de ese test y que pase después. El test queda protegido para que no se pueda «arreglar» debilitándolo.
 - **Con la CLI que ya usas.** `--engine claude` o `--engine codex` deja que Claude Code o Codex escriban el test y el arreglo; MARS sigue exigiendo y comprobando la prueba. Claude Code se usa solo con `ANTHROPIC_API_KEY`, nunca con el login de una suscripción de Claude.
 - **Un modelo hace, otro revisa.** `--workflow cross-review --implementer codex --reviewer claude`: un agente implementa, otro de otro proveedor revisa el diff en solo lectura y sus hallazgos vuelven al implementador. Los agentes se declaran en `.mars/agents/*.md` (motor, modelo, permisos, instrucciones); `mars agents` los lista. Ver [ADR 010](docs/decisions/010-agents-and-cross-review.md).
+- **Revisión adaptativa opcional.** Añade `--light-reviewer AGENTE` a `cross-review` o `mars next` para delegar la primera revisión de cambios pequeños. El revisor principal se ocupa de los cambios complejos y de las correcciones. [Criterios y límites](docs/decisions/010-agents-and-cross-review.md#revisión-adaptativa).
 - **Features con estado verificado.** `.mars/features.json` lista qué construir (escenarios de aceptación, spec, dependencias). `mars next --allow-shell` coge la siguiente, la pasa por `cross-review` y la marca `accepted` solo si los checks pasan y el revisor aprueba; con hallazgos abiertos queda `passing` y, agotados los intentos, `blocked`. El estado lo escribe MARS, nunca el modelo. Ver [ADR 011](docs/decisions/011-feature-loop.md).
 - **Una política para todos los motores.** `contract.protect` (ficheros que no se tocan) y `contract.denyCommands` (comandos prohibidos) se aplican a Claude Code como reglas de denegación y a Codex como auditoría de MARS tras cada turno; cada comando ejecutado queda en el recibo. Ver [ADR 012](docs/decisions/012-one-policy-every-engine.md).
 - **Tu árbol intacto.** `--isolate` trabaja en una copia aparte. `mars runs diff|apply|discard` deciden qué llega a tu proyecto.
 - **Presupuesto** de tiempo, peticiones y tokens para toda la tarea.
 - **Recibo Markdown** listo para un PR, sin texto del modelo y con las credenciales redactadas.
 
+### Controlar el coste por tarea
+
+El [laboratorio sintético](evals/synthetic/README.md) incluye 100 revisiones de Terra y sus registros de consumo. Detectó los 50 fallos introducidos y pidió cambios en cuatro soluciones que las pruebas originales consideraban válidas. Las [comparaciones de coste y tiempo](evals/RESULTS.md) detallan las limitaciones de cada muestra.
+
+Para dar al implementador un intento de reparación antes de recurrir al agente de respaldo, usa `--repair-attempts 1`. El valor predeterminado sigue siendo cero.
+
+```sh
+mars run "Corrige el cálculo" --workflow cross-review --implementer luna --reviewer terra --fallback-implementer sol --isolate --draft-edits --context-file src/calc.js --context-file test/calc.test.js --repair-attempts 1 --allow-shell
+```
+
+En borradores, parches y selección automática, si los checks detectan un error de sintaxis de JavaScript reconocido, MARS pide reemplazos exactos en una sesión de solo lectura. Limita la edición a los archivos `.js`, `.mjs` y `.cjs` que modificó mediante propuestas estructuradas, excluye los tests y repite los checks. Otros fallos usan el intento de reparación habitual. Cada intento comparte el presupuesto de la tarea.
+
+Con `--auto-edits`, MARS elige el formato de edición antes de consultar al modelo. Si entre los archivos de contexto hay un único archivo que no sea de pruebas y ocupa al menos 1 KiB en UTF-8, usa parches. En los demás casos usa un borrador completo. El recibo y `agents.autoEdits` en el informe registran la elección.
+
+```sh
+mars run "Corrige el cálculo" --workflow cross-review --implementer luna --reviewer terra --isolate --auto-edits --context-file src/calc.js --context-file test/calc.test.js --allow-shell
+```
+
+La regla es experimental y requiere archivos de código y pruebas. Un README adicional cuenta como otro archivo y hace que MARS elija el borrador. Las correcciones del implementador inicial usan parches en ambos casos. Si fallan los checks y se activa el agente de respaldo, este conserva su flujo habitual. Elige solo una de las tres opciones de edición. Sin ellas se mantiene el flujo habitual.
+
+El modo experimental `--patch-edits` requiere al menos un archivo fuente y uno de pruebas indicados con `--context-file`.
+
+```sh
+mars run "Corrige el cálculo" --workflow cross-review --implementer luna --reviewer terra --isolate --patch-edits --context-file src/calc.js --context-file test/calc.test.js --allow-shell
+```
+
+MARS entrega los archivos al implementador en una sesión de solo lectura y aplica sus reemplazos literales en orden en la copia aislada. Cada fragmento debe coincidir una sola vez. MARS valida la propuesta completa antes de escribir. El esquema separa las rutas de código y las de pruebas. En los archivos de pruebas solo se puede añadir contenido al final. Si el revisor pide cambios, el implementador recibe los archivos actualizados y vuelve a proponer fragmentos. Tras cada corrección se repiten los checks y la revisión. Un agente de respaldo configurado con `--fallback-implementer` conserva su flujo habitual de edición si fallan los checks.
+
+Elige una sola modalidad por ejecución. Las dos requieren aislamiento y al menos un archivo de pruebas existente.
+
+Para correcciones pequeñas con archivos conocidos, `--draft-edits` pide una primera propuesta en una sola respuesta de solo lectura. MARS aplica los cambios en una copia aislada, ejecuta las comprobaciones y pide una revisión independiente.
+
+```sh
+mars run "Corrige el cálculo" --workflow cross-review --implementer luna --reviewer terra --light-reviewer luna --isolate --draft-edits --context-file src/calc.js --context-file test/calc.test.js --allow-shell
+```
+
+Este ejemplo requiere agentes configurados en el proyecto. Elige únicamente archivos de texto que puedas compartir con los modelos y modificar. El borrador inicial puede sustituir archivos fuente indicados y debe añadir pruebas a un archivo de tests existente. Se conservan las pruebas anteriores. Los límites son 24 KiB de entrada y 24 KiB de archivos resultantes modificados. Las correcciones posteriores usan el flujo habitual en la copia aislada.
+
+Si has definido agentes `luna` y `sol`, puedes empezar con el económico y reservar el más potente para fallos de verificación y revisiones complejas.
+
+```sh
+mars run "Corrige el redondeo" --workflow cross-review --implementer luna --fallback-implementer sol --reviewer sol --light-reviewer luna --budget-cost 0.50 --prices rates.json --allow-shell --isolate --receipt recibo.md
+```
+
+- Define `rates.json` con [tarifas por millón de tokens](evals/README.md#cost-per-correct-result) para cada modelo. El límite usa la misma moneda. MARS consulta el consumo antes de cada turno. El último turno puede superar el límite y una CLI externa puede ejecutar varias peticiones dentro del turno. Si faltan datos de consumo, se bloquea el turno siguiente.
+- Si los checks fallan después de los reintentos configurados, `--fallback-implementer` habilita una reparación adicional en el mismo árbol. El revisor principal comprueba el resultado en una sesión independiente. Si los checks pasan a la primera, el agente de respaldo no interviene como implementador.
+- Con `--reuse-verified ID`, el implementador inicial recibe un procedimiento aprendido y aprobado. Elige el ID de una propuesta de `mars learn` que hayas aprobado con `mars skills approve ID`.
+- En `mars next` el presupuesto se reinicia por feature. Para evaluar el ahorro frente al modelo de referencia usa [la comparación por acierto](evals/README.md#cost-per-correct-result).
+
 Empieza por la [guía rápida](docs/guia-rapida.md). Para el funcionamiento interno, lee la [arquitectura](docs/arquitectura.md). La [evaluación](evals/RESULTS.md) mide si MARS aporta algo frente a usar el modelo sin MARS, fallos incluidos.
 
-La [dirección de producto y guía de memoria](docs/direccion-producto.md) explica cómo proponer notas, aprobar procedimientos y reutilizar trabajo verificado. `mars learn SESSION_ID` captura un borrador local sin llamadas al modelo; `mars memory` y `mars skills pending` permiten revisarlo antes de activarlo.
+La [dirección de producto y guía de memoria](docs/direccion-producto.md) explica cómo proponer notas, aprobar procedimientos y reutilizar trabajo verificado. `mars learn SESSION_ID` captura un borrador local sin llamadas al modelo (en revisiones aprobadas incluye las rutas del diff y el número de rondas); `mars memory` y `mars skills pending` permiten revisarlo antes de activarlo.
 
 Consulta [qué aporta el harness frente a usar un modelo directamente](docs/ventajas-del-harness.md): ventajas comprobables, límites y mejoras pendientes. Los workflows `bugfix` y `feature` admiten reparación opt-in de checks fallidos (`--repair-attempts 1`); `--report reports/tarea-001.json` exporta los resultados de una tarea, incluso si falla.
 

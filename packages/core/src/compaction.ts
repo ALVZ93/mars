@@ -5,11 +5,11 @@ export function historyChars(messages: readonly AgentMessage[]): number {
 }
 
 export function compactHistory(messages: readonly AgentMessage[], limit: number): AgentMessage[] {
-  const systems = messages.filter(message => message.role === 'system');
   const conversational = messages.filter(message => message.role !== 'system');
   const latestUser = conversational.findLastIndex(message => message.role === 'user');
   if (latestUser < 0) return [...messages];
   const marker: AgentMessage = { role: 'system', content: 'Earlier conversation turns were removed by local context compaction. Re-inspect the workspace when prior details are needed.' };
+  const systems = messages.filter(message => message.role === 'system' && message.content !== marker.content);
   const target = Math.floor(limit * 0.75);
   const anchor = conversational[latestUser]!;
   const turns: AgentMessage[][] = [];

@@ -30,7 +30,7 @@ export interface CodexThreadOptions {
 }
 export interface CodexTurnResult {
   finalResponse: string;
-  usage: { input_tokens: number; output_tokens: number } | null;
+  usage: { input_tokens: number; cached_input_tokens?: number; output_tokens: number } | null;
   /** Command lines the agent ran, as Codex reports them (wrapped in its shell). */
   commands?: string[];
 }
@@ -148,12 +148,12 @@ export class CodexCliRunner {
       child.stderr!.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-8_000); });
       createInterface({ input: child.stdout!, crlfDelay: Infinity }).on('line', line => {
         if (!line.trim()) return;
-        let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; command?: string }; usage?: { input_tokens: number; output_tokens: number }; error?: { message?: string } };
+        let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; command?: string }; usage?: { input_tokens: number; cached_input_tokens?: number; output_tokens: number }; error?: { message?: string } };
         try { event = JSON.parse(line); } catch { invalid = true; return; }
         if (event.type === 'thread.started' && event.thread_id) onThread(event.thread_id);
         else if (event.type === 'item.completed' && event.item?.type === 'agent_message') finalResponse = event.item.text ?? '';
         else if (event.type === 'item.completed' && event.item?.type === 'command_execution' && typeof event.item.command === 'string') commands.push(event.item.command);
-        else if (event.type === 'turn.completed') { completed = true; if (event.usage) usage = { input_tokens: event.usage.input_tokens, output_tokens: event.usage.output_tokens }; }
+        else if (event.type === 'turn.completed') { completed = true; if (event.usage) usage = { input_tokens: event.usage.input_tokens, output_tokens: event.usage.output_tokens, ...(event.usage.cached_input_tokens !== undefined ? { cached_input_tokens: event.usage.cached_input_tokens } : {}) }; }
         else if (event.type === 'turn.failed') failure = event.error?.message ?? 'Codex turn failed.';
       });
       void closed.then(code => {

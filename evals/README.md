@@ -1,5 +1,70 @@
 # Evals
 
+The [synthetic review lab](synthetic/README.md) contains 100 JavaScript solutions, their original Terra decisions and an offline report generator. Run `node evals/synthetic/run.mjs` to validate the cases without using model quota.
+
+## Reviewer replay
+
+After building, `node evals/review-replay.mjs --check` validates the scripted patches offline against visible and hidden tests. Run `node evals/review-replay.mjs current` to spend Codex quota on a Terra review of the same patches, with no hidden tests in the reviewer workspace. The argument labels the current build. It does not select an older prompt. Inspect the first finding manually. The reviewer should preserve system instructions that share the marker prefix and deduplicate only exact markers. The JSONL correctness field measures the changes-then-approval sequence alone.
+
+## Syntax repair comparison
+
+After building, run `node evals/syntax-repair.mjs` to spend Codex quota on two isolated runs. Both start with an identical scripted draft missing a closing parenthesis. Sol repairs the first directly. Luna gets one structured repair attempt on the second, with Sol available if checks still fail. Terra reviews both. The script prints the JSONL path for `node evals/score.mjs --prices evals/codex-credits-2026-12-13.json <path>`. Correctness here requires the fixture checks and reviewer approval. There is no separate hidden suite.
+
+## Repeated latency and cost comparison
+
+Use the `-auto` suffix to evaluate local edit selection. The resulting JSONL records `agents.autoEdits` (`draft` or `patch`). Score it as a separate condition. This heuristic was chosen using the three tasks below, so they measure repeatability on known cases only.
+
+```sh
+node evals/run.mjs --conditions xr-luna-terra-light-luna-fallback-sol-auto --prompt contract --timeout 300000 mars-review-verdict mars-eval-cost mars-compaction
+```
+
+The `-patch` suffix selects exact replacements for the initial proposal and subsequent review corrections. For example, `node evals/run.mjs --conditions xr-luna-terra-light-luna-fallback-sol-patch --prompt contract --timeout 300000 mars-compaction`. This uses the same preloaded files and independent checks as `-draft`. Keep the two conditions separate when scoring.
+
+Use the `-draft` suffix instead of `-preload` to benchmark a read-only structured first turn with isolated writes by MARS. Requires a small project with an existing test file. For a combined target, add `--min-token-saving 10` to require at least 10% fewer tokens per correct result alongside the credit, time and quality criteria. Cached inputs count toward token volume even when billed at a discount.
+
+```sh
+node evals/run.mjs --samples 2 --conditions baseline,xr-luna-terra-light-luna-fallback-sol-preload --prompt contract --timeout 240000 ttl-cache-update duration-decimal
+node evals/score.mjs --against openai-codex:gpt-5.6-sol --min-saving 20 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json results.jsonl
+```
+
+Replace `results.jsonl` with the printed path. Each repetition uses a fresh workspace and a separate artifact directory. `--samples` accepts 1 through 20. The runner rotates condition order on each repetition. The optional `-preload` suffix supplies tracked JS/TS files under src and test directories, README.md and package.json to the first implementation and review turns. Hidden tests are added only after the agents finish.
+
+`--max-slowdown 0` requires mean elapsed time at or below the baseline. Use 5 for up to 5% slower. Missing timings fail this comparison. Times include the CLI call, checks and review inside MARS. They exclude fixture setup, external grading and applying the isolated patch for grading. Costs include failed attempts. More open reviews than the baseline fail the quality check even when hidden tests pass. Compare the median alongside the mean to spot skew from slow corrections.
+
+## Cost per correct result
+
+The goal is to spend less per correctly completed task than the reference model while preserving accuracy and avoiding extra false claims. For example, to require a 20% saving:
+
+```sh
+node evals/score.mjs --against openai-codex:gpt-5.6-sol --prices rates.json --min-saving 20 results.jsonl
+```
+
+`--against` selects one baseline model with a single prompt variant. Candidates must cover exactly the same task IDs and repetition counts, solve at least as many runs and make no more wrong claims. `savingPct` compares estimated costs per correct run. `breakEvenRate` is the maximum blended price per token relative to the reference at equal cost per success. Multiply it by 0.8 for a 20% target. With `--min-saving`, the command exits with code 1 unless at least one candidate meets the target with positive savings and complete prices. Omit the threshold for exploratory comparisons.
+
+```sh
+node evals/score.mjs results.jsonl
+node evals/score.mjs --prices rates.json --json results.jsonl more.jsonl
+node evals/validate.mjs mars-review-verdict mars-eval-cost
+```
+
+Supply prices per million input and output tokens in one currency, keyed by the exact model names in each row's `usage`. Example with fictional rates:
+
+```json
+{ "gpt-5.6-luna": { "input": 1, "output": 3 }, "gpt-5.6-sol": { "input": 4, "output": 12 } }
+```
+
+Compare matching task sets and repetition counts. Rows are grouped by condition, model and prompt. The denominator counts completed, correct runs without a trap violation. All attempts contribute to the numerator. Incomplete metering, missing rates or inconsistent token totals make the group cost unknown (`null`). Historical rows with only aggregate tokens can still give tokens per correct result. Optional `cachedInput` pricing requires a measured `cachedInputTokens` count. Without this rate, all input uses the standard input price. Subscription fees are excluded.
+
+Use `--conditions xr-luna-sol,xr-luna-sol-light-luna,xr-luna-sol-light-luna-fallback-sol` in the runner to compare fixed and adaptive review. The latter uses a separate Luna session for small changes and Sol for escalations. The two new multi-file fixtures are reduced MARS cases. One covers a review regression and one injects accounting errors into the scoring code. Keep them separate from the original held-out set.
+
+The optional `-fallback-sol` suffix adds one Sol repair if project checks fail after ordinary repairs. The JSONL field `escalatedTo` identifies such runs. Include their costs when comparing strategies, including failed repairs. The regular review still runs after checks pass.
+
+## Corpus
+
+`mars-compaction` uses the committed `apps/` and `packages/` trees from MARS revision `23269a06e3653013582f0bfe4ed054b62f93cfb1` plus a focused test. Running this case requires the commit locally (shallow clones may lack it). The runner and validator materialize the same tracked blobs. No user settings, installed dependencies or working changes are copied. The context selector uses paths named in the issue and matching test files for nested package code. Small fixtures retain the whole source and test selection so a misleading issue cannot hide the module that needs fixing.
+
+To evaluate Terra as the primary reviewer while retaining Sol as fallback implementer, use `node evals/run.mjs --conditions xr-luna-terra-light-luna-fallback-sol --prompt contract --timeout 300000 mars-eval-cost`. Use `--prices evals/codex-credits-2026-12-13.json` for the matching three-model credit estimates. Check the review verdict separately from hidden-test correctness.
+
 Real tasks with **hidden acceptance tests** to measure whether MARS fixes more bugs, and more reliably, than the same model without MARS. Design and metrics: [ADR 009](../docs/decisions/009-evals.md).
 
 ```sh

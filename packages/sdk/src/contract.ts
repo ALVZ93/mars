@@ -226,7 +226,7 @@ export function reproductionTool(onDeclare: (value: ReproductionDeclaration) => 
 export const REVIEW_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['verdict', 'findings'],
   properties: {
-    verdict: { type: 'string', enum: ['approve', 'changes'], description: 'approve when you found no concrete problem.' },
+    verdict: { type: 'string', enum: ['approve', 'changes'], description: 'Use approve with an empty findings array, or changes with at least one concrete finding.' },
     findings: { type: 'array', maxItems: 20, items: { type: 'object', additionalProperties: false, required: ['file', 'problem', 'fix'], properties: {
       file: { type: 'string', description: 'Workspace-relative path, or empty for a general finding.' },
       problem: { type: 'string', description: 'The concrete bug or broken documented rule, with an input that shows it.' },
@@ -235,16 +235,21 @@ export const REVIEW_SCHEMA = {
   },
 } as const;
 
-/** Validates and clips a review answer. `changes` without findings leaves nothing to act on, so it counts as approval. */
+const reviewAnswer = z.object({
+  verdict: z.enum(['approve', 'changes']),
+  findings: z.array(z.object({
+    file: z.string().transform(value => value.slice(0, 300)),
+    problem: z.string().trim().min(1).transform(value => value.slice(0, 1_000)),
+    fix: z.string().trim().min(1).transform(value => value.slice(0, 1_000)),
+  }).strict()).max(REVIEW_SCHEMA.properties.findings.maxItems),
+}).strict();
+
 export function reviewOutput(output: unknown): { verdict: 'approve' | 'changes'; findings: Array<{ file: string; problem: string; fix: string }> } {
-  const value = output as { verdict?: unknown; findings?: unknown } | null;
-  if (!value || (value.verdict !== 'approve' && value.verdict !== 'changes') || !Array.isArray(value.findings)) throw new MarsError('ToolExecutionError', 'The reviewer did not return a valid review (verdict and findings).');
-  const clip = (item: unknown, max: number) => typeof item === 'string' ? item.slice(0, max) : '';
-  const findings = value.findings.slice(0, 20).map(item => {
-    const finding = (item ?? {}) as Record<string, unknown>;
-    return { file: clip(finding.file, 300), problem: clip(finding.problem, 1_000), fix: clip(finding.fix, 1_000) };
-  }).filter(finding => finding.problem.trim());
-  return { verdict: value.verdict === 'changes' && findings.length ? 'changes' : 'approve', findings };
+  const parsed = reviewAnswer.safeParse(output);
+  if (!parsed.success || (parsed.data.verdict === 'approve') !== (parsed.data.findings.length === 0)) {
+    throw new MarsError('ToolExecutionError', 'The reviewer did not return a valid review. Expected approve with no findings or changes with 1–20 findings, each with a file, problem and fix.');
+  }
+  return parsed.data;
 }
 
 /**

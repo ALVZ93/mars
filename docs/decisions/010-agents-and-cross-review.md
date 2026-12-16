@@ -40,10 +40,27 @@ Céntrate en reglas documentadas que el diff no cumple. No comentes estilo.
 1. **Implementa** (sesión del implementador): tarea + "cumple el contrato documentado; el test es el mínimo" + añade o actualiza tests + ejecuta los checks.
 2. **Checks** de MARS; si fallan, reparación en la misma sesión (`--repair-attempts`).
 3. **Revisa** (sesión del revisor, solo lectura): recibe la tarea, el diff que calcula MARS y el resultado de los checks; responde JSON `{ verdict: approve | changes, findings: [{ file, problem, fix }] }`.
+   MARS exige `approve` con una lista vacía o `changes` con entre 1 y 20 hallazgos. Cada hallazgo debe incluir un problema y una solución con contenido. Una respuesta contradictoria o mal formada hace fallar la ejecución. Sin revisión final, el recibo de `cross-review` queda sin verificar.
 4. Si `changes`: el implementador recibe los hallazgos (marcados como datos, no instrucciones), corrige, MARS repite checks y el revisor revisa otra vez. Máximo `--review-rounds` (por defecto 1 ronda de corrección).
 5. El informe guarda cada revisión (`reviews[]`: ronda, agente, veredicto, hallazgos). El recibo muestra si la última revisión aprobó o si quedaron hallazgos abiertos; **un run con hallazgos abiertos no es "verificado"** aunque los checks pasen.
 
 `bugfix` con `--engine` sigue igual. `--implementer`/`--reviewer` aceptan nombres de agente.
+
+### Revisión adaptativa
+
+Para evitar lecturas iniciales repetidas en tareas pequeñas, se puede indicar `--context-file src/calc.js --context-file test/calc.test.js` o `crossReview.contextFiles` en el SDK. El implementador inicial recibe esos archivos al empezar. Cada revisor nuevo recibe una copia actualizada tras los checks. Solo se admiten archivos de texto permitidos por el workspace, hasta 24 KiB en total. El contenido se envía al proveedor configurado. No incluyas secretos ni archivos que la tarea vaya a eliminar o renombrar.
+
+```sh
+mars run "Corrige el redondeo" --workflow cross-review --implementer luna --reviewer sol --light-reviewer luna --allow-shell
+```
+
+Los nombres del ejemplo requieren agentes definidos en el proyecto. El SDK acepta `crossReview.lightReviewer`. Sin esa opción se conserva el revisor habitual. Cada revisión se realiza en una sesión de solo lectura, incluso si se reutiliza el modelo del implementador.
+
+- La primera ronda puede usar el revisor ligero con hasta tres ficheros, 60 líneas añadidas o eliminadas y 8.000 caracteres de diff. Se admiten Markdown en `docs/` o `README.md`, pruebas JS/TS/Python en `test/` o `tests/` y, si también cambia una prueba, un solo fichero JS/TS/Python en `src/`.
+- Se conserva el principal para cambios sensibles detectados por palabras clave, formatos desconocidos, diffs truncados, sin Git o sin cambios. Son heurísticas y pueden pasar por alto riesgos. Para exigir siempre el principal, omite la opción.
+- Tras una corrección revisa el principal con los hallazgos previos como contexto. Cada ronda identifica al agente. El recibo explica la selección final y `engineUsage` registra los tokens comunicados por turno.
+- Cada sesión de revisión empieza con la tarea, las instrucciones y el diff disponible. En rondas posteriores de esa misma sesión, MARS compara los parches por fichero y envía solo los que cambiaron si así reduce el texto. Cada parche nuevo reemplaza al anterior. Ante rutas ambiguas, binarios, diffs truncados o ficheros que desaparecen del diff, envía el diff disponible completo. Los checks y la comprobación de solo lectura siguen ejecutándose en cada ronda.
+- `mars learn` permite proponer un borrador con hasta 12 rutas del diff revisado y el número de rondas. Pueden incluir cambios anteriores. Requiere checks superados y aprobación, incluso tras volver a verificar. La activación sigue siendo manual.
 
 ### Medición
 

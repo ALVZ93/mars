@@ -1,5 +1,6 @@
 export { createMars } from './internal.js';
 export type { MarsHook, MarsOptions } from './internal.js';
+export type { CostBudget } from './budget.js';
 export type { RunReport } from './reports.js';
 export { renderReceipt, receiptVerdict } from './receipt.js';
 export { claudeEngine, codexEngine } from '../../providers/src/engines.js';

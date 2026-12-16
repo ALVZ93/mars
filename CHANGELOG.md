@@ -6,6 +6,21 @@ Todos los cambios relevantes se documentarán aquí. El proyecto sigue [Semantic
 
 ### Added
 
+- Laboratorio de revisión con 100 variantes de JavaScript, pruebas locales y mediciones reproducibles de consumo.
+
+- Cuando el contexto cubre todos los cambios, MARS pide al revisor que evite lecturas y pruebas repetidas y compruebe que su propuesta conserva los casos válidos.
+
+- Los reintentos de edición estructurada acotan las reparaciones de sintaxis de JavaScript a los archivos fuente modificados antes de activar el respaldo.
+
+- `--auto-edits` elige localmente entre borrador y parches en revisión cruzada y registra la elección en el recibo y el informe.
+
+- `--patch-edits` permite proponer reemplazos exactos en archivos aislados, también durante las correcciones de revisión cruzada.
+
+- Presupuesto estimado por tarea con `--budget-cost` y `--prices`. Los turnos de motores externos cuentan para los límites de peticiones y tokens.
+- `--fallback-implementer` permite una reparación adicional tras fallos de verificación. `--reuse-verified` carga un procedimiento aprobado por ID en la implementación inicial.
+- Revisión adaptativa opcional con `--light-reviewer`, consumo por agente en `engineUsage` y borradores de aprendizaje de revisiones aprobadas.
+- `node evals/score.mjs` calcula tokens y coste estimado por acierto. Dos tareas multifichero cubren veredictos y costes.
+
 - `openai-codex` lanza el binario de Codex con `--ignore-user-config`: plugins, servidores MCP y hooks del usuario no se cargan (turnos de ~4 min a ~7 s en una configuración de escritorio típica); la autenticación sigue gestionada por Codex en `CODEX_HOME`. La cancelación termina todo el árbol de procesos.
 - `bugfix` con prueba rojo→verde: fase `reproduce` con `declare_reproduction`, test que debe fallar antes y pasar después, y archivos de reproducción protegidos (ADR 008).
 - Contrato de tarea `contract.protect`: escrituras denegadas y detección por hash antes de cada verificación, sin reparación.
@@ -24,6 +39,10 @@ Todos los cambios relevantes se documentarán aquí. El proyecto sigue [Semantic
 
 ### Changed
 
+- En revisiones sucesivas con la misma sesión, MARS omite los parches idénticos y reutiliza las instrucciones de la primera ronda.
+
+- `cross-review` exige una aprobación explícita sin hallazgos. Antes, `changes` sin hallazgos contaba como aprobación. Las respuestas contradictorias ahora fallan y un informe sin revisión ya no puede desbloquear dependencias en `mars next`.
+
 - La API pública adopta `createMars`, `MarsError`, `MarsOptions` y `MarsHook`; se elimina la nomenclatura provisional anterior.
 - Core, SDK y CLI se dividen en módulos con dependencias explícitas; el SDK expone únicamente su superficie pública deliberada.
 - El paquete publica exclusivamente el binario `mars`.
@@ -40,6 +59,8 @@ Todos los cambios relevantes se documentarán aquí. El proyecto sigue [Semantic
 - La verificación requiere al menos un check real con exit code cero.
 
 ### Fixed
+
+- La compactación de conversaciones largas conserva un solo aviso de MARS aunque el historial ya contenga avisos repetidos.
 
 - Gemini envía `systemInstruction`, usa IDs de herramientas únicos y rechaza streams incompletos; Gemini y Anthropic procesan SSE con CRLF y límites de tamaño.
 - Codex reinicia el hilo cuando cambian el modelo, herramientas o historial; OpenAI permite esquemas MCP con propiedades opcionales sin exigir strict incompatible.

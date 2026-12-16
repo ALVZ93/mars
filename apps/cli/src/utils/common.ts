@@ -63,6 +63,13 @@ Options:
   --engine-model Model for --engine (default: sonnet for claude, gpt-5.6-sol for codex)
   --implementer Agent that implements in cross-review (e.g. codex)
   --reviewer    Agent that reviews read-only in cross-review (e.g. claude)
+  --auto-edits          Choose patch or draft locally (requires --isolate and --context-file)
+  --patch-edits         Propose exact replacements in isolation using --context-file
+  --draft-edits         Request initial edits in one turn (requires --isolate and --context-file)
+  --context-file PATH   Preload a text file for cross-review (repeatable, 24 KiB total)
+  --reuse-verified ID    Include one approved learned procedure for the implementer
+  --fallback-implementer Escalate once after failed cross-review checks
+  --light-reviewer Optional reviewer for small low-risk diffs (cross-review)
   --review-rounds Correction rounds after a review with findings (0 to 3; default: 1)
   --ci          mars init: also write .mars/gate.mjs and a GitHub workflow that runs the same gate
   --max-features mars next: features to build in a row while each is accepted (default: 1)
@@ -73,6 +80,8 @@ Options:
   --isolate     Work in a disposable Git worktree; apply the diff later with mars runs apply
   --budget-time Total milliseconds for the whole task, shared by all phases and repairs
   --budget-requests Total model requests for the whole task
+  --budget-cost Estimated spend limit checked before each turn (requires --prices)
+  --prices      JSON file with input/output rates per million tokens by model
   --budget-tokens Total reported tokens for the whole task
   --json        Print machine-readable output where supported
   --no-save     Do not persist the session or enable project knowledge integration

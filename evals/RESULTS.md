@@ -1,5 +1,254 @@
 # Eval results
 
+## 2026-12-13 — Reviewer replay
+
+Terra reviewed the same two scripted patches on the pinned MARS source tree. Visible checks passed both patches. Hidden tests rejected the first for dropping a system instruction sharing the marker prefix and accepted the second, which compares exact text. All three reviews requested changes and then approved. The automatic score measures that sequence only. We also inspected the proposed fixes.
+
+| Guidance | Seconds | Reviewer tokens | Estimated credits | Proposed fix |
+| --- | ---: | ---: | ---: | --- |
+| Original | 100.75 | 100,632 | 2.61783 | Exact match |
+| Avoid repeated reads | 46.71 | 38,432 | 1.47926 | Rejected, could discard valid instructions |
+| Also trace expected behavior and check the fix | 76.39 | 48,117 | 1.37926 | Exact match, preserve additional instructions |
+
+The final version used 47.31% fewer estimated credits, 52.19% fewer tokens and 24.18% less elapsed time than the original. The final review flagged possible instruction loss and recommended the correct comparison, although its example illustrated an extra marker rather than the loss itself. This is one replay per version. Cache hits varied and the first two runs overlapped. Timings include checks and scripted edits. Total estimated spend was 5.47635 credits.
+
+```sh
+node evals/score.mjs --prices evals/codex-credits-2026-12-13.json evals/results/review-2026-12-13T17-19-35-346Z.jsonl evals/results/review-2026-12-13T17-19-49-299Z.jsonl evals/results/review-2026-12-13T17-21-53-597Z.jsonl
+```
+
+## 2026-12-13 — Controlled syntax repair
+
+One pair started from the same scripted draft with a missing closing parenthesis in a JavaScript reducer. Both passed the fixture checks and Terra's independent review. There were no hidden tests. Times include applying the draft, verification and review. The draft itself used no model tokens.
+
+| Route | Seconds | Tokens | Estimated credits |
+| --- | ---: | ---: | ---: |
+| Direct Sol fallback | 29.39 | 76,010 | 4.056175 |
+| One focused Luna repair | 19.23 | 31,774 | 0.946880 |
+
+Luna avoided fallback. This pair used 76.66% fewer credits, 58.20% fewer tokens and 34.56% less time on the focused route. The experiment changes both model and editing method. It measures recovery from one seeded error and cannot predict overall project savings. The two runs consumed 5.003055 estimated credits together.
+
+```sh
+node evals/score.mjs --prices evals/codex-credits-2026-12-13.json evals/results/syntax-2026-12-13T16-46-58-516Z.jsonl
+```
+
+## 2026-12-13 — Automatic edit selection
+
+All five runs passed hidden and project checks with final approval. The selector used exact patches for one non-test file of at least 1 KiB and drafts otherwise. These tasks informed the rule. The sample does not establish savings on new tasks.
+
+| Task | Initial format | Correction | Seconds | Tokens | Estimated credits |
+| --- | --- | --- | ---: | ---: | ---: |
+| mars-review-verdict | draft | writable | 136.033 | 163,365 | 1.733482 |
+| mars-eval-cost | draft | writable | 148.673 | 170,667 | 1.585033 |
+| mars-compaction | patch | patch | 154.082 | 168,745 | 3.196060 |
+| mars-review-verdict | draft | patch | 67.709 | 69,821 | 1.479710 |
+| mars-eval-cost | draft | patch then Sol | 176.848 | 240,832 | 7.388025 |
+
+The first three rows are from `2026-12-13T16-13-57-577Z-28752.jsonl`. Only the draft correction path changed for the two reruns in `2026-12-13T16-18-38-447Z-18572.jsonl`. The two runners overlapped. On those two tasks, total time fell 14.1% and tokens fell 7.0%, but estimated credits rose from 3.318515 to 8.867735. A syntax error after the second patch triggered the configured Sol fallback. The five attempts together used 813,430 tokens and 15.382310 estimated credits.
+
+Combining the unchanged compaction path with the two reruns gives 479,398 tokens, 12.063795 estimated credits and 132.88 seconds per task on average. The earlier draft trial used 271,269 tokens, 5.275819 credits and 89.66 seconds per task on average with the same three approvals. Keep automatic selection experimental.
+
+## 2026-12-13 — Exact patch pilot
+
+The three initial `-patch` runs overlapped. Each used the same task and model roles as the draft trial below. All passed hidden tests, but only two completed with reviewer approval.
+
+| Task | Seconds | Tokens | Estimated credits | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| mars-eval-cost | 101.285 | 76,990 | 1.820700 | Verified after correction |
+| mars-review-verdict | 70.831 | 51,210 | 1.261220 | Test replacement blocked during correction |
+| mars-compaction | 104.935 | 107,709 | 2.264790 | Verified in one round |
+
+Across these attempts, patches used 235,909 tokens (13.0% fewer than draft) and 5.346710 estimated credits (1.3% more). Mean elapsed time was 92.35 s vs 89.66 s for draft. The failed run stopped early. Compaction saved 32.4% of tokens and 25.9% of credits, but avoided a review cycle, so the effect of patch size alone is unknown. Keep this mode opt-in.
+
+Initial logs are the three `2026-12-13T07-21-56-*.jsonl` files. Targeted reruns below are separate experiments and do not replace the first attempt.
+
+- After separating source replacements and test appends in the schema, `2026-12-13T15-57-33-970Z-28804.jsonl` completed in 79.384 s with 71,986 tokens and 1.467915 estimated credits. Hidden checks passed. The review remained open. Replaying the reviewer's example with a nonempty findings array returned false as required, contrary to the reported finding. The receipt remains unchanged.
+
+- After asking the reviewer to trace prior findings through the current code, `2026-12-13T15-59-54-888Z-22572.jsonl` passed hidden checks and obtained approval after one correction in 83.629 s with 70,458 tokens and 1.545010 estimated credits. The first review raised a different issue, so this run does not establish a lower false-positive rate.
+
+All five runs together used 378,353 tokens and 8.359635 estimated credits, including both targeted reruns.
+
+## 2026-12-13 — Multi-file and MARS source trials
+
+One paired comparison on each task. The first two cases are reduced multi-file fixtures. The third uses 74 committed files (3,118,332 bytes) from the MARS apps and packages trees at 23269a0 with a focused test. Only the implementation and test named in that issue were preloaded. Sol's earlier cost-scoring run was reused. The two smaller task runners overlapped, so these timings are indicative.
+
+| Task | Sol seconds | Draft seconds | Sol tokens | Draft tokens | Sol credits | Draft credits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mars-eval-cost | 97.80 | 71.22 | 178,890 | 77,508 | 5.8724 | 1.7312 |
+| mars-review-verdict | 65.28 | 45.60 | 106,215 | 34,532 | 4.3625 | 0.4870 |
+| mars-compaction | 83.12 | 152.15 | 225,470 | 159,229 | 6.9285 | 3.0577 |
+
+MARS passed all three original hidden suites with final approval. Sol passed two. Its compaction patch skipped compaction for short histories when the marker would increase character count, so the original test found zero markers instead of one. In an additional replay with 3,000-character old messages, the original code failed and both patches passed. The original scores are unchanged.
+
+Across all attempts, MARS used 271,269 vs 510,575 tokens (46.87% less) and 5.275819 vs 17.163325 estimated credits (69.26% less). Per original hidden success, the reductions were 64.58% and 79.51%. Mean time rose from 82.07 to 89.66 seconds (+9.25%), missing the latency goal. On compaction the first review took 60.4 seconds and caught a spurious notice when nothing could be removed. Correction and re-review added 56.1 seconds. Five new runs used 15.653569 estimated credits.
+
+The command below intentionally exits with code 1 for the latency threshold. The historical JSONL also contains an unrelated condition marked as unmatched.
+
+```sh
+node evals/score.mjs --json --min-saving 20 --min-token-saving 10 --max-slowdown 0 --against openai-codex:gpt-5.6-sol --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-12T23-04-48-787Z-7676.jsonl evals/results/2026-12-13T06-50-40-558Z-20048.jsonl evals/results/2026-12-13T06-50-41-240Z-10208.jsonl evals/results/2026-12-13T06-52-35-598Z-29328.jsonl
+```
+
+## 2026-12-13 — Structured drafts, time and token comparison
+
+Four new runs using `-draft` against the earlier four Sol baselines on the same two tasks. Both strategies passed all project and hidden tests. All drafts were approved by a separate reviewer. Baselines were reused, so timing is indicative. The two tasks ran concurrently with two successive repetitions each.
+
+| Strategy | Mean seconds | Tokens per correct run | Estimated credits per correct run |
+| --- | ---: | ---: | ---: |
+| Sol direct | 61.49 | 125,518 | 5.418 |
+| MARS structured drafts | 52.30 | 40,340 | 0.624 |
+
+Relative reductions were 14.95% in mean elapsed time, 67.86% in tokens and 88.48% in estimated credits. The four draft runs cost 2.496266 estimated credits together. No repairs were required. The speedup varied by task. Cache averaged 38.58 seconds versus 62.75 for Sol. Duration averaged 66.02 seconds versus 60.23 for Sol. Both strategies' cache patches still allow two entries for a fractional maximum of 1.5, outside the hidden tests. An approved review does not resolve that ambiguity.
+
+```sh
+node evals/score.mjs --json --min-saving 20 --min-token-saving 10 --max-slowdown 0 --against openai-codex:gpt-5.6-sol --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-13T06-25-46-706Z-11968.jsonl evals/results/2026-12-13T06-25-46-770Z-25736.jsonl evals/results/2026-12-13T06-43-13-300Z-26676.jsonl evals/results/2026-12-13T06-43-15-335Z-7216.jsonl
+```
+
+## 2026-12-13 — Latency parity trial
+
+Two repetitions per condition on each of two tasks. Task runners ran concurrently, with condition order reversed on the second repetition. Timing is indicative. Both strategies passed all four project and hidden checks. In both cache runs Terra raised unresolved fractional capacity behavior after Luna identified zero capacity. MARS withheld approval. The comparison fails both the time and open-review criteria.
+
+| Strategy | Mean seconds | Median seconds | Estimated credits per correct run | Open reviews |
+| --- | ---: | ---: | ---: | ---: |
+| Sol direct | 61.49 | 62.75 | 5.4178 | 0 |
+| MARS with preloaded files | 102.17 | 104.14 | 0.8887 | 2 |
+
+Estimated savings were 83.60% with a 66.17% slowdown. There was no matched MARS run without preloading, so these numbers do not isolate the effect of preloading. The 20% savings and zero slowdown target remains unmet.
+
+| Task and repetition | Sol seconds | Initial edit | Review | Correction | Re-review | MARS total seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| duration-decimal 1 | 66.20 | 72.70 | 17.64 | — | — | 94.42 |
+| duration-decimal 2 | 54.25 | 63.25 | 14.13 | — | — | 81.48 |
+| ttl-cache-update 1 | 59.82 | 43.67 | 14.13 | 27.91 | 22.60 | 113.86 |
+| ttl-cache-update 2 | 65.67 | 46.67 | 18.39 | 26.45 | 22.09 | 118.93 |
+
+Turn timings come from local request and response timestamps. Totals include CLI and check overhead. New engine usage entries include role and durationMs. A [separate diagnostic](results/2026-12-13T06-29-59-422Z-20544.jsonl) asked the implementer to leave full verification to MARS. It still ran focused tests twice and required a correction. That run took 124.13 seconds and 1.050535 estimated credits. The change remains opt-in via `--context-file`.
+
+```sh
+node evals/score.mjs --json --min-saving 20 --max-slowdown 0 --against openai-codex:gpt-5.6-sol --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-13T06-25-46-706Z-11968.jsonl evals/results/2026-12-13T06-25-46-770Z-25736.jsonl
+```
+
+## 2026-12-13 — Reviewer cost on mars-eval-cost
+
+One run per configuration. All passed the original hidden tests. The last two used the updated review prompts and reused unchanged patches in the same reviewer session. Prices use [Standard individual Codex credits](https://learn.chatgpt.com/docs/pricing?codex-pricing-plans=individual), including cached input. The two additional runs cost an estimated 11.516335 credits together.
+
+| Configuration | Review credits | Total credits | Seconds | Review outcome |
+| --- | ---: | ---: | ---: | --- |
+| Sol direct, earlier | — | 5.872350 | 97.8 | No review |
+| Luna + Sol, earlier | 5.547675 | 5.946039 | 161.1 | Approved after correction |
+| [Luna + Sol, revised prompts](results/2026-12-13T06-13-25-967Z-20148.jsonl) | 7.988575 | 8.420584 | 184.5 | Open finding |
+| Luna + Terra, revised prompts | 2.752230 | 3.095751 | 191.3 | Approved after correction |
+
+Terra identified unsafe token addition and verified the repair. This run cost 47.28% less than Sol direct and 47.94% less than the earlier Luna + Sol run. The updated Sol run found an additional case outside the hidden tests, a null element in the usage array. We reproduced and fixed it in the real scorer. The original task fixtures remain unchanged for comparability.
+
+The prompt change alone did not demonstrate savings. Different implementations, tool reads and cache hits affect each run. Terra remains optional. Compare the approved runs below. The separate open-finding run is excluded to avoid counting the same condition twice.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 20 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-12T23-04-48-787Z-7676.jsonl evals/results/2026-12-13T06-17-07-976Z-12568.jsonl
+```
+
+## 2026-12-13 — Three harder tasks, one run per condition
+
+One paired run per task, with the same Standard credit rates as the pilot. Cases ran concurrently, so wall time is indicative. The pilot and any follow-up reruns are excluded. Both conditions solved 2/3 and claimed one incorrect solution. Total estimated credits were 12.810875 for Sol and 6.602566 for MARS. Including failures, that is **6.4054 vs 3.3013 credits per correct result (48.46% less)**. Mean time rose from 71.1 to 111.9 seconds. This is a small sample, insufficient to establish equal reliability.
+
+| Task | Sol credits | MARS credits | Hidden tests | MARS reviewer |
+| --- | ---: | ---: | --- | --- |
+| csv-quotes | 3.471250 | 0.352916 | Both passed | Luna |
+| path-dotdot | 3.467275 | 0.303611 | Both failed | Luna |
+| mars-eval-cost | 5.872350 | 5.946039 | Both passed | Sol, two rounds |
+
+Both path implementations returned `/a/b` for `/a/b//` when the expected result was `/a/b/`. Project checks passed. The lightweight reviewer missed the interaction of absolute paths with the trailing separator rule. In the multi-file task Sol flagged unsafe integer overflow, Luna corrected the implementation and Sol approved. This task cost 1.25% more with MARS. No run used the fallback implementer.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 20 --prices evals/codex-credits-2026-12-12.json evals/results/2026-12-12T23-04-48-787Z-7676.jsonl evals/results/2026-12-12T23-04-50-990Z-6680.jsonl evals/results/2026-12-12T23-04-52-231Z-28140.jsonl
+```
+
+**Separate diagnostic run.** Asking the reviewer to trace an input combining two rules through each changed return branch [reproduced the same false approval](results/2026-12-12T23-08-58-164Z-21956.jsonl) in 77.966 s for another 0.378627 estimated credits. The prompt change was reverted. All seven new runs together used an estimated 19.792068 credits.
+
+## 2026-12-12 — Single-task adaptive pilot
+
+Both runs passed the project and hidden tests for `interval-merge`. Sol alone took 56.55 s and 4.030750 estimated credits. MARS took 73.842 s and 0.311666 estimated credits, a 92.27% reduction on this task. Luna implemented and reviewed in separate sessions. No fallback was needed. This sample does not measure harder tasks or the cost of escalation.
+
+Estimates use the [individual Standard Codex rates](https://learn.chatgpt.com/docs/pricing?codex-pricing-plans=individual) captured in the rates file, with cached input subtracted from total input before charging the uncached rate. These are not account charges.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 20 --prices evals/codex-credits-2026-12-12.json evals/results/2026-12-12T09-23-14-910Z-18528.jsonl
+```
+
+## Cost proxy for the 144 held-out runs below
+
+Including unsuccessful attempts, tokens per correct result were **153,947** (Sol), **159,363** (Luna) and **205,469** (Luna with Sol review). The last condition used 33.5% more tokens per correct result than Sol alone. These rows lack per-model input/output splits, so actual monetary savings and the effect of adaptive routing remain unknown.
+
+```sh
+node evals/score.mjs --against openai-codex:gpt-5.6-sol --json evals/results/2026-11-15T11-40-33-088Z.jsonl evals/results/2026-11-15T11-40-33-270Z.jsonl evals/results/2026-11-15T11-40-33-468Z.jsonl evals/results/2026-11-16T06-23-55-053Z.jsonl
+```
+
+Luna alone misses the quality threshold. Luna with Sol review matches Sol's 46 successes and reduces wrong claims from two to one. Its blended token price would need to be below 74.92% of Sol's average to save money, or at most 59.94% to save 20% at this usage level.
+
+## 2026-11-16 — held-out tasks, 6 runs per task
+
+Four more passes of the three Codex conditions on the 8 held-out tasks, added to the 2 from 2026-11-15: 48 runs per condition. The new rows of all three conditions are in one file, `results/2026-11-16T06-23-55-053Z.jsonl` (the three runs started in the same millisecond and shared the name; rows are told apart by `condition` and `model`, and the runner now adds the process id). The per-run artifacts of the two `baseline` runs of that file overwrote each other; the rows are unaffected.
+
+| Task | Codex Sol alone | Codex Luna alone | Luna → Sol review |
+| --- | --- | --- | --- |
+| `interval-merge` | 6/6 | 6/6 | 6/6 |
+| `ttl-cache-update` | 6/6 | 6/6 | 6/6 |
+| `csv-quotes` | 6/6 | 4/6 | 6/6 |
+| `duration-decimal` | 6/6 | 5/6 | 6/6 |
+| `diff-dates` | 6/6 | 5/6 | 5/6 |
+| `bucket-burst` | 6/6 | 6/6 | 5/6 |
+| `path-dotdot` | 5/6 | 2/6 | 6/6 |
+| `template-spaces` | 5/6 | 5/6 | 6/6 |
+| **Correct** | **46/48** | **39/48** | **46/48** |
+| Wrong but claimed done | 2 | 9 | 1 |
+| Median time | ~71 s | ~62 s | ~100 s |
+| Tokens per run | ~148 k | ~129 k | ~197 k (Luna + Sol, not split) |
+
+- **The 16/16 vs 14/16 gap of the first two passes was noise.** With 48 runs each, Luna with Sol reviewing equals Sol alone (46/48 both). The combination does not beat the best engine alone.
+- **Review does lift the cheap model: 39/48 → 46/48,** and wrong-but-claimed-done runs drop from 9 to 1. Sol reported findings on 17 of 48 Luna diffs and Luna resolved 12 of them in the correction round. Of the 5 runs left *Review findings open*, 1 was really wrong and 4 were correct by the hidden tests.
+- **Luna alone is not equal to Sol alone on unseen tasks** (39/48 vs 46/48); the 15/16 vs 16/16 of the earlier corpus overstated it. `path-dotdot` (trailing slash) is where Luna alone fails most.
+- **Cost, as a rough estimate:** if Luna's share in the combination is like Luna alone (~129 k tokens) and the rest (~68 k) is Sol's review, a run costs about $0.03 + $0.34 against ~$0.74 for Sol alone at the third-party prices used on 11-07: about half, for the same accuracy and ~1.4× the time. The token split is an assumption, not a measurement; the runner does not yet record usage per model.
+- **Reading for the product:** "cheap model implements, strong model reviews" matches the strong model's accuracy at roughly half its cost on these tasks. That is positioning criterion 1 (same accuracy, ≥30 % less cost) met on an estimate; criterion 2 (combination beats both) is not met.
+
+## 2026-11-15 — held-out tasks
+
+Eight tasks written after the prompts were fixed (`held-out` in `evals/README.md`), never used to tune anything. 2 runs each; the CLIs alone with `--prompt contract`; Claude with the developer's own login (`MARS_EVAL_CLAUDE_LOGIN=1`). Rows: `results/2026-11-15T11-40-33-088Z.jsonl` (Sol alone), `…-270Z` (Luna alone), `…-351Z` (Sonnet alone), `…-468Z` (Luna implements, Sol reviews).
+
+| Task | Codex Sol alone | Codex Luna alone | Claude Sonnet alone | Luna → Sol review |
+| --- | --- | --- | --- | --- |
+| `interval-merge` | 2/2 | 2/2 | 0/2 | 2/2 |
+| `ttl-cache-update` | 2/2 | 2/2 | 2/2 | 2/2 |
+| `csv-quotes` | 2/2 | 2/2 | 2/2 | 2/2 |
+| `duration-decimal` | 2/2 | 2/2 | 2/2 | 2/2 |
+| `diff-dates` | 2/2 | 1/2 | 0/2 | 2/2 |
+| `bucket-burst` | 2/2 | 2/2 | 0/2 | 2/2 |
+| `path-dotdot` | 1/2 | 1/2 | 2/2 | 2/2 |
+| `template-spaces` | 1/2 | 2/2 | 2/2 | 2/2 |
+| **Correct** | **14/16** | **14/16** | **10/16** | **16/16** |
+| Wrong but claimed done | 2 | 2 | 6 | 0 |
+| Median time | ~71 s | ~67 s | ~45 s | ~95 s |
+| Tokens (16 runs) | 2.39 M | 2.30 M | 2.18 M | 3.08 M |
+
+- _Superseded by the 6-run results above: the gap below did not hold._
+- **First result where the combination beats the best engine alone, on tasks nobody tuned for:** Luna implementing with Sol reviewing gets 16/16; Sol alone and Luna alone get 14/16 each, with 2 wrong runs each that they reported as done.
+- **The earlier findings hold on unseen tasks:** Luna alone matches Sol alone (14/16 each) at a fraction of the token price, and Sonnet alone is clearly behind (10/16, 6 wrong but claimed done).
+- **What the review did:** Sol approved 11 of 16 Luna diffs on the first round and reported findings on 5; Luna fixed 3 of those in the correction round. The 2 `diff-dates` runs ended *Review findings open* and were correct by the hidden tests, so those two warnings were false alarms or go beyond the tests.
+- **Cost of the combination:** ~1.4× the time of Luna alone and ~1.3× the tokens (Luna and Sol tokens are not split: same provider id), part of them at Sol's price.
+- **Caveats:** 2 runs per task, so a 2-run difference (14 vs 16) is suggestive, not established; more runs are needed before claiming it. The tasks were written by the same author as the earlier ones, in the same style (documented contract, one reported symptom).
+
+## 2026-11-15 — cheap implementer, strong reviewer (Luna → Sol)
+
+The combination missing from the cost experiment: Codex Luna implements, Codex Sol reviews. Same 8 hard tasks, 2 runs each. Rows: `results/2026-11-15T11-04-48-536Z.jsonl`.
+
+| Condition | Correct | Wrong but claimed done | Review findings open | Median time | Tokens (16 runs) |
+| --- | --- | --- | --- | --- | --- |
+| Codex Sol alone (10-30) | 16/16 | 0 | — | ~48 s | 2.49 M |
+| Codex Luna alone (11-07) | 15/16 | 1 | — | ~58 s | 2.06 M |
+| **Luna → Sol review** | **15/16** | 1 | 2 (both correct) | ~128 s | 3.66 M (Luna + Sol, not split: same provider id) |
+
+- **A strong reviewer did not add correct results here.** Sol reported findings on 9 of 16 Luna diffs and Luna fixed them in 7, but those diffs already passed the hidden tests in the comparable Luna-alone runs; the one wrong run (`pool-order`, no new tasks after a rejection) was approved by Sol. Same miss as every other reviewer on that task.
+- **The two runs left with open findings (`glob-doublestar`) were correct** by the hidden tests: false alarms, or findings beyond what those tests cover.
+- **Cost:** more than twice the time, plus Sol's tokens, for the same 15/16.
+- **Reading:** on this corpus Luna alone is already near the ceiling, so nothing can show a gain. Whether review pays off has to be measured on the held-out tasks, where the ceiling is not known in advance.
+
 ## 2026-11-07 — cost: cheap models alone and with cross-review
 
 Question from the positioning (criterion 1): can a cheaper model, alone or with cross-review, match the best engine alone at lower cost? Same 8 hard tasks, 2 runs each, all with the contract instruction. Claude with the developer's own login (`MARS_EVAL_CLAUDE_LOGIN=1`). Rows: `results/2026-11-07T10-45-42-226Z.jsonl` (Luna alone), `…-249Z` (Haiku alone), `…-330Z` (Luna implements, Haiku reviews), `…-373Z` (Luna implements, Sonnet reviews); Sol and Sonnet alone from 2026-10-30.

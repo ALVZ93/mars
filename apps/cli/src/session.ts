@@ -90,7 +90,7 @@ export function engineForAgent(agent: AgentDefinition) {
 async function crossReviewAgents(root: string, values: Record<string, unknown>) {
   if (values.workflow !== 'cross-review') return undefined;
   const agents = await loadAgents(root);
-  const pick = (flag: 'implementer' | 'reviewer') => {
+  const pick = (flag: 'implementer' | 'fallback-implementer' | 'reviewer' | 'light-reviewer') => {
     const name = values[flag];
     if (typeof name !== 'string') throw new MarsError('ConfigurationError', `--workflow cross-review needs --${flag} AGENT. Available: ${[...agents.keys()].join(', ')}.`);
     const agent = agents.get(name);
@@ -99,10 +99,22 @@ async function crossReviewAgents(root: string, values: Record<string, unknown>) 
     return agent;
   };
   const implementer = pick('implementer');
+  const fallback = values['fallback-implementer'] !== undefined ? pick('fallback-implementer') : undefined;
+  if (fallback && (fallback.edit === 'deny' || fallback.name === implementer.name)) throw new MarsError('ConfigurationError', '--fallback-implementer requires a different agent with edit permission.');
   const reviewer = pick('reviewer');
   if (implementer.edit === 'deny') throw new MarsError('ConfigurationError', `Agent ${implementer.name} has edit: deny and cannot implement.`);
   const agent = (definition: AgentDefinition) => ({ name: definition.name, engine: engineForAgent(definition), instructions: definition.instructions });
-  return { implementer: agent(implementer), reviewer: agent(reviewer), ...(typeof values['review-rounds'] === 'string' ? { rounds: Number(values['review-rounds']) } : {}) };
+  return {
+    implementer: agent(implementer), reviewer: agent(reviewer),
+    draftEdits: values['draft-edits'] === true,
+    autoEdits: values['auto-edits'] === true,
+    patchEdits: values['patch-edits'] === true,
+    ...(Array.isArray(values['context-file']) ? { contextFiles: values['context-file'] as string[] } : {}),
+    ...(fallback ? { fallbackImplementer: agent(fallback) } : {}),
+    ...(typeof values['reuse-verified'] === 'string' ? { procedureId: values['reuse-verified'] } : {}),
+    ...(values['light-reviewer'] !== undefined ? { lightReviewer: agent(pick('light-reviewer')) } : {}),
+    ...(typeof values['review-rounds'] === 'string' ? { rounds: Number(values['review-rounds']) } : {}),
+  };
 }
 
 export async function createSessionMars(target: string, root: string, values: Record<string, unknown>, credentials: CredentialStore, sessionId?: string, screen?: ConversationScreen) {
@@ -114,6 +126,13 @@ export async function createSessionMars(target: string, root: string, values: Re
   const evidenceStore = values['no-save'] === true ? undefined : new FileEvidenceStore(evidencePath(root));
   const eventLog = values['no-save'] === true ? undefined : new FileEventLog(eventLogPath(root));
   const crossReview = await crossReviewAgents(root, values);
+  let costBudget;
+  if (typeof values.prices === 'string') {
+    try {
+      const prices = JSON.parse((await readFile(path.resolve(root, values.prices), 'utf8')).replace(/^\uFEFF/, ''));
+      costBudget = { limit: Number(values['budget-cost']), prices };
+    } catch { throw new MarsError('ConfigurationError', 'Cannot read --prices as a JSON file.'); }
+  }
   const roleSelection = await workflowRoleProviders(root, values, credentials, target, provider, loaded.config);
   const options = {
     workspace: root, provider, model, sessionId, sessionStore,
@@ -129,6 +148,7 @@ export async function createSessionMars(target: string, root: string, values: Re
     denyCommands: loaded.config.contract.denyCommands,
     ...(typeof values.engine === 'string' ? { engine: (values.engine === 'claude' ? claudeEngine : codexEngine)({ ...(typeof values['engine-model'] === 'string' ? { model: values['engine-model'] } : {}), ...(values.engine === 'claude' && process.env.MARS_EVAL_CLAUDE_LOGIN === '1' ? { localLogin: true } : {}) }) } : {}),
     ...(crossReview ? { crossReview } : {}),
+    ...(costBudget ? { costBudget } : {}),
     // Resumed isolated sessions are detected by the SDK from their persisted metadata.
     ...(values.isolate === true ? { isolation: 'worktree' as const } : {}),
     budget: {

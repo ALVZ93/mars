@@ -1,0 +1,22 @@
+{
+  "id": "mars-eval-cost",
+  "kind": "fix",
+  "scope": [
+    "src/**",
+    "test/**"
+  ],
+  "hidden": "node --test .eval-hidden/hidden.test.mjs",
+  "reportedTests": [
+    "reported case"
+  ],
+  "checks": [
+    "node --test test/*.test.mjs"
+  ],
+  "title": "Falsos ahorros en evaluaciones de varios modelos",
+  "tags": [
+    "multi-file",
+    "mars",
+    "metrics"
+  ],
+  "report": "Al importar una evaluación con dos modelos, el informe atribuye el gasto del revisor al implementador y excluye lo gastado en intentos fallidos. Los totales por acierto salen demasiado bajos. Revisa todo el recorrido de los datos."
+}

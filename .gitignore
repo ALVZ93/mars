@@ -12,3 +12,5 @@ hello.txt
 
 # Eval run artifacts (logs, reports, receipts) stay local; JSONL summaries are committed.
 evals/results/*/
+.aider.chat.history.md
+evals/synthetic/informe.html

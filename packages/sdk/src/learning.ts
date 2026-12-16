@@ -25,6 +25,7 @@ export async function captureVerifiedProcedure(options: { workspace: string; ses
   if (!session || session.workspace !== options.workspace) throw new MarsError('ConfigurationError', 'Learning source session is missing or belongs to another workspace.');
   if (session.status !== 'completed' || !receipt || receipt.sessionId !== session.id || receipt.status !== 'completed' || receipt.verificationStatus !== 'passed'
     || !receipt.verificationCommands.length || receipt.messageCount !== session.messages.length) throw new MarsError('ConfigurationError', 'Learning requires a saved session whose latest operation passed real checks. Run verification first.');
+  if (receipt.review && !receipt.review.approved) throw new MarsError('ConfigurationError', 'Learning requires an approved cross-review.');
   // Select the last task/workflow, even when the receipt comes from a subsequent explicit verify().
   const lastTask = session.messages.findLastIndex(message => message.role === 'user');
   const original = session.messages[lastTask]?.content.split('Original task:').at(-1)?.split('\n')[0]?.trim() ?? 'Repeat the verified project workflow.';
@@ -41,10 +42,14 @@ export async function captureVerifiedProcedure(options: { workspace: string; ses
     if (call.name === 'shell' && typeof args.command === 'string' && message.content.startsWith('Exit code: 0\n')) steps.push(`shell: ${args.command.slice(0, 800)}${args.command.length > 800 ? ' [truncated; inspect source]' : ''}`);
     if (call.name === 'git' && typeof args.action === 'string') steps.push(`git: ${args.action}`);
   }
+  if (receipt.review) {
+    for (const file of receipt.review.files) steps.push(`Reviewed diff: ${file}`);
+  }
   const uniqueSteps = [...new Set(steps)].slice(0, 12);
   if (!uniqueSteps.length) throw new MarsError('ConfigurationError', 'No reusable successful file/shell/Git steps found in the verified task. Add a procedure manually instead.');
   const content = redactKnowledgeSecrets([
     '# Procedure draft captured from a verified task',
+    ...(receipt.review ? [`Cross-review approved after ${receipt.review.rounds} round(s). Paths describe the reviewed diff and may include pre-existing edits.`] : []),
     `\n## When to use\n${original.slice(0, 500)}`,
     '\n## Observed steps (excerpt; review order, paths and parameters before reuse)',
     ...uniqueSteps.map((step, index) => `${index + 1}. ${step}`),

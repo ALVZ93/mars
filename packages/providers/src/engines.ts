@@ -22,7 +22,7 @@ export interface EngineSessionOptions {
 }
 export interface EngineSession {
   /** One turn that ends in JSON matching `schema`; later turns resume the same conversation. */
-  turn(prompt: string, schema: Record<string, unknown>, signal: AbortSignal): Promise<{ output: unknown; usage?: { inputTokens: number; outputTokens: number }; /** Shell command lines the agent ran in this turn. */ commands?: string[] }>;
+  turn(prompt: string, schema: Record<string, unknown>, signal: AbortSignal): Promise<{ output: unknown; usage?: { inputTokens: number; cachedInputTokens?: number; outputTokens: number }; /** Shell command lines the agent ran in this turn. */ commands?: string[] }>;
 }
 
 export interface ClaudeEngineOptions {
@@ -59,6 +59,7 @@ export function claudeEngine(options: ClaudeEngineOptions = {}): AgentEngine {
       const denied = [...(sessionOptions.protect ?? []).flatMap(glob => [`Edit(${glob})`, `Write(${glob})`]), ...(sessionOptions.denyCommands ?? []).map(prefix => `Bash(${prefix}:*)`)];
       return {
         async turn(prompt, schema, signal) {
+          let metered = true;
           const usage = { inputTokens: 0, outputTokens: 0 };
           const ran: string[] = [];
           // The model sometimes ends a turn in plain text without calling StructuredOutput; ask again in the same session.
@@ -82,11 +83,12 @@ export function claudeEngine(options: ClaudeEngineOptions = {}): AgentEngine {
             }
             if (!result) throw new Error(`Claude Code ended without a result: ${stdout.slice(-300)}`);
             if (result.is_error || result.subtype !== 'success') throw new Error(`Claude Code turn failed (${result.subtype ?? 'unknown'}): ${String(result.result ?? '').slice(0, 300)}`);
+            if (result.usage?.input_tokens === undefined || result.usage.output_tokens === undefined) metered = false;
             if (result.usage) {
               usage.inputTokens += (result.usage.input_tokens ?? 0) + (result.usage.cache_creation_input_tokens ?? 0) + (result.usage.cache_read_input_tokens ?? 0);
               usage.outputTokens += result.usage.output_tokens ?? 0;
             }
-            if (result.structured_output !== undefined) return { output: result.structured_output, usage, commands: ran };
+            if (result.structured_output !== undefined) return { output: result.structured_output, ...(metered ? { usage } : {}), commands: ran };
             if (attempt >= 2) throw new Error('Claude Code ended without structured output.');
           }
         },
@@ -117,7 +119,7 @@ export function codexEngine(options: CodexEngineOptions = {}): AgentEngine {
           await trace('codex', result.finalResponse);
           let output: unknown;
           try { output = JSON.parse(result.finalResponse); } catch { throw new Error(`Codex returned a final message that is not JSON: ${result.finalResponse.slice(0, 300)}`); }
-          return { output, commands: result.commands ?? [], ...(result.usage ? { usage: { inputTokens: result.usage.input_tokens, outputTokens: result.usage.output_tokens } } : {}) };
+          return { output, commands: result.commands ?? [], ...(result.usage ? { usage: { inputTokens: result.usage.input_tokens, outputTokens: result.usage.output_tokens, ...(result.usage.cached_input_tokens !== undefined ? { cachedInputTokens: result.usage.cached_input_tokens } : {}) } } : {}) };
         },
       };
     },

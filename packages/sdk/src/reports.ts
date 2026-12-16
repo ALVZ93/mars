@@ -35,7 +35,10 @@ export interface RunReport {
   /** Files the implementation could not change; `modified` lists violations detected by hash. */
   contract?: { files: string[]; modified: string[] };
   /** Cross-review: which agent implemented and which reviewed, and every review round. */
-  agents?: { implementer: string; reviewer: string };
+  agents?: { implementer: string; reviewer: string; autoEdits?: 'draft' | 'patch'; routing?: string };
+  escalatedTo?: string;
+  reviewedFiles?: string[];
+  engineUsage?: Array<{ agent: string; role?: 'implementer' | 'reviewer'; durationMs?: number; model: string; inputTokens: number; cachedInputTokens?: number; outputTokens: number }>;
   reviews?: Array<{ round: number; agent: string; verdict: 'approve' | 'changes'; findings: ReviewFinding[] }>;
   /** Shell commands vendor agent CLIs ran, as they reported them (audit trail, ADR 012). */
   commands?: Array<{ agent: string; command: string }>;
@@ -93,6 +96,9 @@ export class RunReports {
   contract(value: NonNullable<RunReport['contract']>): void { if (this.#current) this.#current.contract = structuredClone(value); }
   repair(): void { if (this.#current) this.#current.repairAttempts++; }
   agents(value: NonNullable<RunReport['agents']>): void { if (this.#current) this.#current.agents = { ...value }; }
+  escalate(name: string): void { if (this.#current) this.#current.escalatedTo = name; }
+  reviewedFiles(files: string[]): void { if (this.#current) this.#current.reviewedFiles = files.slice(0, 12); }
+  engineUsage(value: NonNullable<RunReport['engineUsage']>[number]): void { if (this.#current) (this.#current.engineUsage ??= []).push(value); }
   command(value: { agent: string; command: string }): void { if (this.#current) (this.#current.commands ??= []).push({ ...value, command: value.command.slice(0, 2_000) }); }
   review(value: NonNullable<RunReport['reviews']>[number]): void { if (this.#current) (this.#current.reviews ??= []).push(structuredClone(value)); }
   finish(status: RunReport['status'], error?: ErrorCode): void {

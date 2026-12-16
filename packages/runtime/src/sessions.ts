@@ -13,6 +13,7 @@ export interface SessionRunReceipt {
   verificationCommands: string[];
   messageCount: number;
   taskStartMessageCount: number;
+  review?: { approved: boolean; files: string[]; rounds: number };
   finishedAt: string;
 }
 export interface Session {
@@ -77,6 +78,9 @@ function parseSession(value: unknown): Session {
       || !Array.isArray(receipt.verificationCommands) || receipt.verificationCommands.length > 32 || receipt.verificationCommands.some(command => typeof command !== 'string' || !command.trim() || command.length > 4096)
       || (receipt.verificationStatus === 'passed' && !receipt.verificationCommands.length) || !Number.isSafeInteger(receipt.messageCount) || receipt.messageCount < 0
       || !Number.isSafeInteger(receipt.taskStartMessageCount) || receipt.taskStartMessageCount < 0 || receipt.taskStartMessageCount > receipt.messageCount
+      || (receipt.review !== undefined && (!receipt.review || typeof receipt.review.approved !== 'boolean'
+        || !Number.isSafeInteger(receipt.review.rounds) || receipt.review.rounds < (receipt.review.approved ? 1 : 0) || receipt.review.rounds > 4
+        || !Array.isArray(receipt.review.files) || receipt.review.files.length > 12 || receipt.review.files.some(file => typeof file !== 'string' || !/^[\w./-]+$/.test(file))))
       || typeof receipt.finishedAt !== 'string' || !Number.isFinite(Date.parse(receipt.finishedAt))) throw new Error();
   }
   return structuredClone({ ...item, schemaVersion: 1 } as unknown as Session);

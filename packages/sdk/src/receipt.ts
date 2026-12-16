@@ -39,7 +39,9 @@ export function receiptVerdict(report: RunReport): { ok: boolean; label: string 
   // Never ok: which expectation is right is a human decision, so it must not open an automation gate.
   if (report.testUpdate) return { ok: false, label: report.verificationStatus === 'passed' ? 'Test change proposed' : 'Not proven' };
   // A reviewer from another engine still sees problems: passing checks do not settle it.
-  if (report.reviews?.at(-1)?.verdict === 'changes') return { ok: false, label: 'Review findings open' };
+  const lastReview = report.reviews?.at(-1);
+  if (!lastReview && (report.workflow === 'cross-review' || report.agents)) return { ok: false, label: 'Missing review' };
+  if (lastReview && (lastReview.verdict !== 'approve' || lastReview.findings.length > 0)) return { ok: false, label: 'Review findings open' };
   if (report.proof && (!report.proof.green || report.verificationStatus !== 'passed')) return { ok: false, label: 'Not proven' };
   if (report.proof) return { ok: true, label: 'Fixed and proven' };
   if (report.verificationStatus === 'passed') return { ok: true, label: 'Verified' };
@@ -85,8 +87,11 @@ export function renderReceipt(reports: readonly RunReport[], options: { title?: 
     if (report.reviews?.length) {
       lines.push('### Cross-review', '');
       if (report.agents) lines.push(`Implemented by ${c(report.agents.implementer)}; reviewed by ${c(report.agents.reviewer)}.`, '');
+      if (report.agents?.autoEdits) lines.push(`Automatic edit selection: ${c(report.agents.autoEdits)}.`, '');
+      if (report.agents?.routing) lines.push(`Reviewer selection: ${text(report.agents.routing)}.`, '');
       for (const review of report.reviews) {
-        lines.push(`- Round ${review.round} (${c(review.agent)}): ${review.verdict === 'approve' ? 'approved' : `${review.findings.length} finding(s)`}`);
+        const summary = review.findings.length ? `${review.findings.length} finding(s)` : review.verdict === 'approve' ? 'approved' : 'changes requested';
+        lines.push(`- Round ${review.round} (${c(review.agent)}): ${summary}`);
         for (const finding of review.findings.slice(0, 10)) lines.push(`  - ${c(finding.file || '(general)')}: ${text(clean(finding.problem))}`);
       }
       lines.push('', '_Findings are the reviewing model\'s opinion, not checks; the checks below were executed by MARS._', '');
@@ -131,6 +136,11 @@ export function renderReceipt(reports: readonly RunReport[], options: { title?: 
     lines.push('### Execution', '');
     lines.push(`Models: ${report.models.map(c).join(', ') || 'none'} · requests ${report.modelRequests} (retries ${report.modelRetries}) · tool calls ${report.toolCalls} · repairs ${report.repairAttempts} · tokens ${tokensText}`);
     if (report.permissionDenials) lines.push(`Permission denials: ${report.permissionDenials}`);
+    if (report.escalatedTo) lines.push(`Escalated after failing checks to ${c(report.escalatedTo)}.`);
+    if (report.budget?.cost) {
+      const { estimated, limit } = report.budget.cost;
+      lines.push(`Estimated cost: ${estimated === null ? 'unknown' : Number(estimated.toPrecision(8))} / ${limit}`);
+    }
     if (report.budget?.exceeded) lines.push(`Budget exhausted: ${report.budget.exceeded}`);
     lines.push('');
   }

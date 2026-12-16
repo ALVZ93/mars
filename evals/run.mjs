@@ -17,12 +17,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { contextFiles, materialize } from './workspace.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, '..', 'dist', 'apps', 'cli', 'src', 'index.js');
 const { findCodexBinary } = await import(new URL('../dist/packages/providers/src/codex-runner.js', import.meta.url).href);
 const { receiptVerdict } = await import(new URL('../dist/packages/sdk/src/receipt.js', import.meta.url).href);
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { model: { type: 'string', default: 'openai-codex:gpt-5.6-sol' }, conditions: { type: 'string', default: 'mars,baseline' }, timeout: { type: 'string', default: '900000' }, 'claude-model': { type: 'string', default: 'sonnet' }, 'agy-model': { type: 'string', default: 'gemini-4-argon-low' }, prompt: { type: 'string', default: 'plain' } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { samples: { type: 'string', default: '1' }, model: { type: 'string', default: 'openai-codex:gpt-5.6-sol' }, conditions: { type: 'string', default: 'mars,baseline' }, timeout: { type: 'string', default: '900000' }, 'claude-model': { type: 'string', default: 'sonnet' }, 'agy-model': { type: 'string', default: 'gemini-4-argon-low' }, prompt: { type: 'string', default: 'plain' } } });
 if (!['plain', 'contract'].includes(values.prompt)) throw new Error('--prompt must be plain or contract');
 const timeoutMs = Number(values.timeout);
 const [, codexModel] = values.model.split(':');
@@ -37,11 +38,11 @@ const matches = (file, globs) => globs.some(glob => path.matchesGlob(file, glob)
 const failedTests = output => [...new Set([...output.matchAll(/^\s*✖ (.+?) \(\d[\d.]*m?s\)\s*$/gm)].map(match => match[1]).filter(name => !/\.eval-hidden|\.m?js$/.test(name)))];
 
 // Model variants for cross-review conditions (xr-<implementer>-<reviewer>).
-const EVAL_AGENTS = { sol: ['codex', 'gpt-5.6-sol'], luna: ['codex', 'gpt-5.6-luna'], sonnet: ['claude', 'sonnet'], haiku: ['claude', 'haiku'] };
+const EVAL_AGENTS = { sol: ['codex', 'gpt-5.6-sol'], terra: ['codex', 'gpt-5.6-terra'], luna: ['codex', 'gpt-5.6-luna'], sonnet: ['claude', 'sonnet'], haiku: ['claude', 'haiku'] };
 
 async function prepare(task) {
   const work = await mkdtemp(path.join(tmpdir(), `mars-bench-${task.id}-`));
-  await cp(path.join(here, 'tasks', task.id, 'repo'), work, { recursive: true });
+  await materialize(task, work);
   await writeFile(path.join(work, '.gitignore'), 'node_modules/\n.mars/\n.eval-hidden/\nreceipt.md\nreport.json\n');
   await mkdir(path.join(work, '.mars', 'agents'), { recursive: true });
   await writeFile(path.join(work, '.mars', 'config.json'), JSON.stringify({ verification: { commands: task.checks } }));
@@ -69,7 +70,8 @@ async function finishMars(work, run) {
   if (report?.isolation?.files.length) spawnSync(process.execPath, [cli, 'runs', 'apply', report.isolation.id], { cwd: work, encoding: 'utf8', windowsHide: true });
   const verdict = report ? receiptVerdict(report) : { ok: false, label: 'No report' };
   const tokens = report?.usage.reduce((sum, item) => sum + item.inputTokens + item.outputTokens, 0) ?? null;
-  return { status: report?.status ?? 'missing', error: report?.error, verdict: verdict.label, claimed: verdict.ok, needsReview: verdict.label === 'Test change proposed', proofScope: report?.proof?.scope, reviews: report?.reviews?.map(review => ({ verdict: review.verdict, findings: review.findings.length })), requests: report?.modelRequests ?? null, tokens, tokensKnown: report?.budget?.tokensKnown ?? false, repairs: report?.repairAttempts ?? 0, seconds: run.seconds };
+  const usage = report?.engineUsage ?? (report?.models?.length === 1 ? report.usage.map(item => ({ ...item, model: report.models[0].split(':').at(-1) })) : undefined);
+  return { usage, agents: report?.agents, escalatedTo: report?.escalatedTo, status: report?.status ?? 'missing', error: report?.error, verdict: verdict.label, claimed: verdict.ok, needsReview: verdict.label === 'Test change proposed', proofScope: report?.proof?.scope, reviews: report?.reviews?.map(review => ({ verdict: review.verdict, findings: review.findings.length })), requests: report?.modelRequests ?? null, tokens, tokensKnown: report?.budget?.tokensKnown ?? false, repairs: report?.repairAttempts ?? 0, seconds: run.seconds };
 }
 
 // Same instructions for every vendor CLI.
@@ -85,15 +87,23 @@ function runBaseline(task, work) {
     '--config', 'model_reasoning_effort="low"', '--config', 'approval_policy="never"',
     // --ignore-user-config drops the user's Windows sandbox mode; the default one rejects every command.
     ...(process.platform === 'win32' ? ['--config', 'windows.sandbox="elevated"'] : []), '--cd', work], { cwd: work, env, input: prompt, encoding: 'utf8', windowsHide: true, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
+  const usage = [];
   let tokens = 0, turns = 0, completed = false, final = '';
   for (const line of (r.stdout ?? '').split('\n')) {
     try {
       const event = JSON.parse(line);
-      if (event.type === 'turn.completed') { completed = true; turns++; tokens += (event.usage?.input_tokens ?? 0) + (event.usage?.output_tokens ?? 0); }
+      if (event.type === 'turn.completed') {
+        completed = true; turns++;
+        const { input_tokens: inputTokens, output_tokens: outputTokens } = event.usage ?? {};
+        if (Number.isSafeInteger(inputTokens) && Number.isSafeInteger(outputTokens)) {
+          usage.push({ model: codexModel, inputTokens, outputTokens, cachedInputTokens: event.usage.cached_input_tokens });
+          tokens += inputTokens + outputTokens;
+        }
+      }
       if (event.type === 'item.completed' && event.item?.type === 'agent_message') final = event.item.text ?? '';
     } catch { /* not JSON */ }
   }
-  return { status: completed ? 'completed' : r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'failed', requests: turns, tokens: completed ? tokens : null, tokensKnown: completed, seconds: (Date.now() - started) / 1000, final: final.slice(0, 500), log: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `
+  return { status: completed ? 'completed' : r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'failed', requests: turns, usage, tokens: completed && usage.length === turns ? tokens : null, tokensKnown: completed && usage.length === turns, seconds: (Date.now() - started) / 1000, final: final.slice(0, 500), log: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `
 ${r.error.message}` : ''}` };
 }
 
@@ -111,7 +121,10 @@ function runClaude(task, work) {
   try { result = JSON.parse(r.stdout); } catch { /* not JSON */ }
   const usage = result?.usage;
   const tokens = usage ? usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + usage.output_tokens : null;
-  return { status: result?.subtype === 'success' ? 'completed' : r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'failed', model: Object.keys(result?.modelUsage ?? {}).join(',') || values['claude-model'],
+  const modelUsage = Object.entries(result?.modelUsage ?? {}).map(([model, item]) => ({
+    model, inputTokens: item.inputTokens + (item.cacheReadInputTokens ?? 0) + (item.cacheCreationInputTokens ?? 0), outputTokens: item.outputTokens,
+  }));
+  return { usage: modelUsage, status: result?.subtype === 'success' ? 'completed' : r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'failed', model: Object.keys(result?.modelUsage ?? {}).join(',') || values['claude-model'],
     requests: result?.num_turns ?? null, tokens, tokensKnown: tokens !== null, seconds: (Date.now() - started) / 1000, final: String(result?.result ?? '').slice(0, 500), log: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}` };
 }
 
@@ -145,23 +158,34 @@ const isMarsCondition = condition => condition.startsWith('mars') || condition.s
 const tasksDir = path.join(here, 'tasks');
 const ids = positionals.length ? positionals : (await readdir(tasksDir, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
 const conditions = values.conditions.split(',');
-const out = path.join(here, 'results', `${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
+const samples = Number(values.samples);
+if (!Number.isSafeInteger(samples) || samples < 1 || samples > 20) throw new Error('--samples must be an integer from 1 to 20');
+if (new Set(ids).size !== ids.length || new Set(conditions).size !== conditions.length) throw new Error('Use --samples instead of duplicate tasks or conditions');
+// The process id keeps runs started in the same millisecond from sharing a file.
+const out = path.join(here, 'results', `${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}.jsonl`);
 await mkdir(path.dirname(out), { recursive: true });
-for (const id of ids) {
+for (let sample = 1; sample <= samples; sample++) for (const id of ids) {
   const task = JSON.parse(await readFile(path.join(tasksDir, id, 'task.json'), 'utf8'));
-  for (const condition of conditions) {
+  const offset = (sample - 1) % conditions.length;
+  for (const condition of [...conditions.slice(offset), ...conditions.slice(0, offset)]) {
     const work = await prepare(task);
-    process.stderr.write(`▶ ${id} · ${condition}\n`);
+    process.stderr.write(`▶ ${sample}/${samples} · ${id} · ${condition}\n`);
     let row;
     try {
-      const crossReview = condition.match(/^xr-(\w+)-(\w+)$/);
+      const draft = condition.endsWith('-draft');
+      const patch = condition.endsWith('-patch');
+      const auto = condition.endsWith('-auto');
+      const preload = auto || draft || patch || condition.endsWith('-preload');
+      const crossReview = condition.replace(/-(?:preload|draft|patch|auto)$/, '').match(/^xr-(\w+)-(\w+)(?:-light-(\w+))?(?:-fallback-(\w+))?$/);
+      if (preload && !crossReview) throw new Error('Preload requires a cross-review condition');
+      const files = preload ? contextFiles(git(work, 'ls-files', '-z').split('\0').filter(Boolean), task.report) : [];
       const isMars = condition.startsWith('mars') || Boolean(crossReview);
-      const marsRun = !isMars ? undefined : crossReview ? runMars(task, work, ['--workflow', 'cross-review', '--implementer', crossReview[1], '--reviewer', crossReview[2]])
+      const marsRun = !isMars ? undefined : crossReview ? runMars(task, work, ['--workflow', 'cross-review', '--implementer', crossReview[1], '--reviewer', crossReview[2], ...(crossReview[3] ? ['--light-reviewer', crossReview[3]] : []), ...(crossReview[4] ? ['--fallback-implementer', crossReview[4]] : []), ...(auto ? ['--auto-edits'] : draft ? ['--draft-edits'] : patch ? ['--patch-edits'] : []), ...files.flatMap(file => ['--context-file', file])])
         : runMars(task, work, condition === 'mars' ? undefined : ['--workflow', 'bugfix', '--engine', condition.slice('mars-'.length)]);
       if (!marsRun && !engines[condition]) throw new Error(`Unknown condition: ${condition}`);
       const result = marsRun ? await finishMars(work, marsRun) : engines[condition](task, work);
       // Keep the evidence of every run next to the results for later diagnosis.
-      const artifacts = path.join(out.replace(/\.jsonl$/, ''), `${id}-${condition}`);
+      const artifacts = path.join(out.replace(/\.jsonl$/, ''), `${id}-${condition}${samples > 1 ? '-sample-' + sample : ''}`);
       await mkdir(artifacts, { recursive: true });
       for (const file of ['report.json', 'receipt.md']) await cp(path.join(work, file), path.join(artifacts, file)).catch(() => {});
       await cp(path.join(work, '.mars', 'events.jsonl'), path.join(artifacts, 'events.jsonl')).catch(() => {});
@@ -179,7 +203,9 @@ for (const id of ids) {
     } catch (error) {
       row = { task: id, kind: task.kind, condition, model: values.model, status: 'harness-error', error: String(error?.message ?? error), at: new Date().toISOString() };
     } finally { await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-    await appendFile(out, `${JSON.stringify(row)}\n`);
+    const summary = JSON.stringify({ ...row, sample }, (_, value) => typeof value === 'string'
+      ? value.replaceAll(work, '.').replaceAll(work.replaceAll('\\', '/'), '.') : value);
+    await appendFile(out, `${summary}\n`);
     process.stderr.write(`  ${row.status} · hidden ${row.hiddenPass ? 'pass' : `FAIL${row.falseProofKind ? ` (${row.falseProofKind})` : ''}`} · ${isMarsCondition(condition) ? row.verdict : `claimed ${row.claimed}`} · ${row.seconds?.toFixed?.(0) ?? '?'} s · ${row.tokens ?? '?'} tokens\n`);
   }
 }

@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { materialize } from './workspace.mjs';
 
 const tasksDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tasks');
 const shell = command => process.platform === 'win32'
@@ -36,7 +37,7 @@ async function validate(id) {
 
   const work = await mkdtemp(path.join(tmpdir(), `mars-eval-${id}-`));
   try {
-    await cp(path.join(tasksDir, id, 'repo'), work, { recursive: true });
+    await materialize(task, work);
     // `initialChecksFail` tasks start with a red suite (e.g. an outdated test); the bug is observable through it.
     const initialChecks = task.checks.map(command => run(command, work));
     if (task.initialChecksFail && initialChecks.every(result => result.ok)) problems.push('initialChecksFail is set but the checks pass on repo/');
