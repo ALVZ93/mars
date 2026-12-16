@@ -1,5 +1,53 @@
 # Eval results
 
+## 16 de diciembre de 2026 · Seis tareas de principio a fin
+
+**Sol directo resolvió 6 de 6 tareas. MARS pasó las pruebas de 5 y cerró 4 con aprobación del revisor.** El flujo de MARS gastó menos créditos, pero incumplió los objetivos de calidad y tiempo. Esta medición incluye implementación, correcciones, verificaciones y revisión. La [comparación de 100 soluciones](synthetic/README.md) mide solo la revisión.
+
+| Métrica | MARS | Sol directo |
+| --- | ---: | ---: |
+| Pruebas del proyecto y ocultas superadas | 5/6 | 6/6 |
+| Créditos estimados totales | 18,05 | 26,81 |
+| Créditos por solución que pasó las pruebas | 3,61 | 4,47 |
+| Tokens totales | 713.487 | 784.192 |
+| Tokens por solución que pasó las pruebas | 142.697 | 130.699 |
+| Segundos por tarea, media | 117,23 | 71,17 |
+| Segundos por tarea, mediana | 116,54 | 68,87 |
+
+El gasto total bajó un 32,69 % y el coste por solución que pasó las pruebas bajó un 19,23 %. Por solución correcta, el consumo de tokens subió un 9,18 %. El tiempo medio aumentó un 64,72 %. Los totales incluyen los intentos fallidos y las llamadas a Sol como respaldo.
+
+| Tarea | Resultado MARS | Revisor y respaldo | MARS (s) | Sol (s) | MARS (créditos) | Sol (créditos) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| [duration-decimal](tasks/duration-decimal) | Verificada | Terra | 61,16 | 61,93 | 1,1994 | 3,8021 |
+| [csv-quotes](tasks/csv-quotes) | Verificada | Terra + rescate de Sol | 128,81 | 66,27 | 5,8504 | 3,9638 |
+| [interval-merge](tasks/interval-merge) | Verificada | Luna | 30,98 | 56,27 | 0,1824 | 3,3799 |
+| [semver-prerelease-order](tasks/semver-prerelease-order) | Verificada | Terra + rescate de Sol | 116,92 | 71,48 | 5,7550 | 4,3619 |
+| [mars-review-verdict](tasks/mars-review-verdict) | Revisión abierta | Terra | 116,15 | 80,54 | 1,5997 | 5,2521 |
+| [mars-eval-cost](tasks/mars-eval-cost) | Revisión abierta | Terra | 249,33 | 90,51 | 3,4616 | 6,0538 |
+
+- Luna implementó las seis tareas. Solo en intervalos intervino como revisor ligero en una sesión aparte. El resto terminó con Terra. En CSV y SemVer, los checks iniciales fallaron y Sol tuvo que reparar el código.
+- En `mars-review-verdict`, las pruebas ocultas rechazaron respuestas inválidas y detectaron que un informe histórico sin revisión devolvía `undefined` en lugar de `false`. MARS dejó la revisión abierta.
+- En `mars-eval-cost`, todas las pruebas pasaron. Terra mantuvo una objeción sobre el desbordamiento al multiplicar precios extremos antes de dividir entre un millón. Se reprodujo el caso y se corrigió en el evaluador de MARS después de la prueba. El resultado original se conserva y los precios de esta comparación producen los mismos totales.
+
+### Reproducción
+
+Se usó la [versión evaluada](https://github.com/ALVZ93/mars/tree/9fc1757bf11763ae2fc6c29acd1332fa940f60a6) en Windows, con una ejecución por estrategia y tarea. Dos lotes concurrentes invirtieron el orden de las estrategias. Cada intento recibió un proyecto temporal independiente sin pruebas ocultas. La duración excluye la preparación y la calificación externa. La muestra es pequeña y los tiempos pueden variar con la carga. Los créditos se estiman con las [tarifas guardadas](codex-credits-2026-12-13.json).
+
+Para comprobar las cifras sin consumir cuota, ejecuta desde la raíz el siguiente comando. El código de salida 1 indica que no se cumplieron los umbrales.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 20 --min-token-saving 10 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-16T07-08-59-491Z-23892.jsonl evals/results/2026-12-16T07-09-00-892Z-27572.jsonl
+```
+
+[Registros del lote 1](results/2026-12-16T07-08-59-491Z-23892.jsonl) · [Registros del lote 2](results/2026-12-16T07-09-00-892Z-27572.jsonl)
+
+Para repetir las llamadas con cuota de Codex tras compilar el proyecto, ejecuta estos comandos en dos terminales.
+
+```sh
+node evals/run.mjs --conditions xr-luna-terra-light-luna-fallback-sol-draft,baseline --prompt contract --timeout 300000 duration-decimal interval-merge mars-review-verdict
+node evals/run.mjs --conditions baseline,xr-luna-terra-light-luna-fallback-sol-draft --prompt contract --timeout 300000 csv-quotes semver-prerelease-order mars-eval-cost
+```
+
 ## 2026-12-16 — Paired synthetic code review
 
 Across the [same 100 small JavaScript solutions](synthetic/README.md), Luna matched 97 original labels and Terra matched 96. Both flagged all 50 seeded defects. Luna used 1,576,037 tokens and 5.5998 estimated credits vs 1,819,137 and 46.51283 for Terra. The 87.96% credit reduction applies only to review. Implementation was scripted. Each model saw each variant once and cache rates differed. Confirming every Luna objection with Terra would have matched 98 labels at 30.8016 estimated credits and 23.35 seconds per case in an offline simulation.

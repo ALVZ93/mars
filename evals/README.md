@@ -1,5 +1,7 @@
 # Evals
 
+**[Resultados de MARS frente a Sol directo](RESULTS.md)** · [Comparativa de Luna y Terra en 100 revisiones](synthetic/README.md) · [Registros de ejecución](results/)
+
 The [synthetic review lab](synthetic/README.md) contains 100 JavaScript solutions, their original Terra decisions and an offline report generator. Run `node evals/synthetic/run.mjs` to validate the cases without using model quota.
 
 ## Reviewer replay

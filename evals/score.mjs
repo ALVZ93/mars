@@ -15,9 +15,13 @@ function estimate(row, prices) {
     tokens += inputTokens + outputTokens;
     const cached = price.cachedInput === undefined ? 0 : cachedInputTokens;
     if (!count(cached) || cached > inputTokens || !rate(price.cachedInput ?? price.input)) return null;
-    cost += ((inputTokens - cached) * price.input + cached * (price.cachedInput ?? price.input) + outputTokens * price.output) / 1e6;
+    const cachedRate = price.cachedInput ?? price.input;
+    const subtotal = (inputTokens - cached) * price.input + cached * cachedRate + outputTokens * price.output;
+    // Scale counts first only when the intermediate sum overflows.
+    cost += Number.isFinite(subtotal) ? subtotal / 1e6
+      : (inputTokens - cached) / 1e6 * price.input + cached / 1e6 * cachedRate + outputTokens / 1e6 * price.output;
   }
-  return tokens === row.tokens ? cost : null;
+  return tokens === row.tokens && Number.isFinite(cost) ? cost : null;
 }
 
 export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, minTokenSaving } = {}) {
@@ -31,7 +35,8 @@ export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, 
     const correct = runs.filter(solved).length;
     const costs = runs.map(run => estimate(run, prices));
     const priced = costs.filter(cost => cost !== null).length;
-    const total = priced === runs.length ? costs.reduce((sum, cost) => sum + cost, 0) : null;
+    const sum = priced === runs.length ? costs.reduce((sum, cost) => sum + cost, 0) : null;
+    const total = Number.isFinite(sum) ? sum : null;
     const metered = runs.every(run => run.tokensKnown && count(run.tokens));
     const times = runs.map(run => run.seconds).sort((a, b) => a - b);
     const timed = times.every(n => rate(n) && n > 0);

@@ -73,6 +73,14 @@ test('cost per correct includes failed attempts and distinct reviewer rates', ()
   assert.equal(group.costPerCorrect, 0.0005);
 });
 
+test('per-million rates preserve finite results and reject unrepresentable totals', () => {
+  const rates = { a: { input: Number.MAX_VALUE, output: 0 } };
+  const row = tokens => ({ ...run, tokens, usage: [{ model: 'a', inputTokens: tokens, outputTokens: 0 }] });
+  assert.equal(score([row(1e6)], rates)[0].estimatedCost, Number.MAX_VALUE);
+  assert.equal(score([row(2e6)], rates)[0].estimatedCost, null);
+  assert.equal(score([row(1e6), row(1e6)], rates)[0].costPerCorrect, null);
+});
+
 test('missing usage, partial pricing and zero successes never produce a cheaper score', () => {
   for (const row of [{ tokensKnown: false }, { tokens: 10 }, { usage: [] }, { status: 'failed' }, { trapViolated: true }]) {
     assert.equal(score([{ ...run, ...row }], prices)[0].costPerCorrect, null);
