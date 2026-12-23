@@ -18,6 +18,8 @@ After building, run `node evals/syntax-repair.mjs` to spend Codex quota on two i
 
 ## Repeated latency and cost comparison
 
+The score reports `totalSavingPct` for all attempts and `savingPct` for cost per correct solution. The latter drives `--min-saving`. The quality check also compares `outOfScopeRuns`, counting each run with reported out-of-scope files once. Older logs without scope metadata contribute no reported violations.
+
 Use the `-auto` suffix to evaluate local edit selection. The resulting JSONL records `agents.autoEdits` (`draft` or `patch`). Score it as a separate condition. This heuristic was chosen using the three tasks below, so they measure repeatability on known cases only.
 
 ```sh

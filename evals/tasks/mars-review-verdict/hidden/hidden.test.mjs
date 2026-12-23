@@ -13,6 +13,12 @@ test('invalid answers', () => {
   }
   assert.deepEqual(reviewOutput(changes), changes);
 });
+test('an explicit build workflow requires no review even with an empty reviews list', () => {
+  const build = { ...base, workflow: 'build', reviews: [] };
+  assert.equal(verified(build), true);
+  assert.equal(verified({ ...build, verificationStatus: 'failed' }), false);
+  assert.equal(verified({ ...build, status: 'failed' }), false);
+});
 test('historical reports', () => {
   for (const reviews of [undefined, [], [changes], [approved, changes], [{ ...approved, findings: changes.findings }], [{ verdict: 'approve' }]]) {
     assert.equal(verified({ ...base, reviews }), false);

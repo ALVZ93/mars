@@ -33,11 +33,9 @@ mars run "La página 1 muestra los elementos de la página 2" --workflow bugfix 
 
 ### Controlar el coste por tarea
 
-El 23 de diciembre repetimos [diez tareas en serie](evals/RESULTS.md) con la prueba LRU ampliada. MARS con Luna consumió 6,14 créditos estimados frente a 39,56 de Sol directo, un ahorro del 84,48 %. Fue más rápido en cinco tareas y tardó 77,63 segundos de media frente a 58,79 de Sol.
+En la última [comparación de diez tareas en serie](evals/RESULTS.md), MARS con Luna gastó 2,71 créditos estimados frente a 37,93 de Sol directo. Ahorró un 92,86 % en total. Fue más rápido en cinco tareas y tardó 64,64 segundos de media frente a 55,18 de Sol.
 
-Ambos pasaron las pruebas de las diez tareas. MARS obtuvo ocho aprobaciones y dejó dos revisiones abiertas. Las 20 ejecuciones terminaron sin errores HTTP 429 registrados. Los [resultados anteriores](evals/RESULTS.md) incluyen la tanda afectada por esos errores.
-
-Al repetir solo las cinco tareas que requirieron correcciones, MARS con parches de Luna bajó de 114,89 a 79,66 segundos de media. Sol directo había tardado 62,37 segundos en esas mismas tareas. La [comparación de las cinco tareas](evals/RESULTS.md) incluye las nuevas pruebas de precisión en SemVer y fechas.
+MARS obtuvo ocho aprobaciones, dejó dos revisiones abiertas y cambió un archivo fuera de alcance en una tarea temporal. Una prueba adicional confirmó un fallo en ambos parches de revisión. Al incluirla, MARS pasa nueve tareas y Sol ocho. Los [registros originales](evals/RESULTS.md) conservan la puntuación previa a esa comprobación.
 
 El [laboratorio sintético](evals/synthetic/README.md) compara Luna y Terra sobre las mismas 100 soluciones. Ambos detectaron los 50 fallos introducidos. Luna consumió 5,60 créditos estimados y Terra 46,51 en la fase de revisión. Las [comparaciones de coste y tiempo](evals/RESULTS.md) detallan las limitaciones de cada muestra.
 

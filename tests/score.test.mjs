@@ -48,9 +48,22 @@ test('time parity requires complete timings and includes slow failures and open 
   assert.equal(compare({ seconds: 12 }, 10).comparison, 'pass');
   assert.equal(compare({ seconds: undefined }).comparison, 'untimed');
   assert.equal(compare({ verdict: 'Review findings open' }).comparison, 'quality regression');
+  const outside = compare({ outOfScope: ['README.md', 'package.json'] });
+  assert.equal(outside.outOfScopeRuns, 1);
+  assert.equal(outside.comparison, 'quality regression');
+  assert.equal(compare({ outOfScope: [] }).comparison, 'pass');
   assert.equal(compare({ seconds: 30, correct: false }).meanSeconds, 20);
   assert.equal(compare({ seconds: 30 }).medianSeconds, 20);
   assert.throws(() => compare({}, -1), /max-slowdown/);
+});
+
+test('total savings include failed attempts and differ from savings per correct solution', () => {
+  const base = { ...run, task: 't', condition: 'baseline' };
+  const candidate = { ...run, task: 't' };
+  const compare = row => score([base, { ...base, correct: false }, candidate, row], prices, { against: 'a' })[1];
+  assert.equal(compare(candidate).totalSavingPct, 0);
+  assert.equal(compare(candidate).savingPct, 50);
+  assert.equal(compare({ ...candidate, tokensKnown: false }).totalSavingPct, null);
 });
 
 test('malformed usage invalidates the entire group without throwing', () => {

@@ -46,6 +46,7 @@ export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, 
       meanSeconds: timed ? times.reduce((a, b) => a + b, 0) / times.length : null,
       medianSeconds: timed ? (times[middle] + times[Math.floor((times.length - 1) / 2)]) / 2 : null,
       openReviews: runs.filter(run => run.verdict === 'Review findings open').length,
+      outOfScopeRuns: runs.filter(run => Array.isArray(run.outOfScope) && run.outOfScope.length > 0).length,
       wrongClaims: runs.filter(run => run.claimed && !solved(run)).length,
       tokensPerCorrect: correct && metered ? runs.reduce((sum, run) => sum + run.tokens, 0) / correct : null,
       priced, estimatedCost: total, costPerCorrect: correct && total !== null ? total / correct : null,
@@ -62,7 +63,10 @@ export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, 
   return scores.map((item, index) => {
     if (item === base) return { ...item, comparison: 'reference' };
     if (samples[index] !== samples[scores.indexOf(base)]) return { ...item, comparison: 'unmatched tasks' };
-    const quality = item.correct >= base.correct && item.wrongClaims <= base.wrongClaims && item.openReviews <= base.openReviews;
+    const quality = item.correct >= base.correct && item.wrongClaims <= base.wrongClaims
+      && item.openReviews <= base.openReviews && item.outOfScopeRuns <= base.outOfScopeRuns;
+    const totalSavingPct = base.estimatedCost > 0 && item.estimatedCost !== null
+      ? 100 * (1 - item.estimatedCost / base.estimatedCost) : null;
     const slowdownPct = base.meanSeconds && item.meanSeconds ? 100 * (item.meanSeconds / base.meanSeconds - 1) : null;
     const tokenSavingPct = base.tokensPerCorrect > 0 && item.tokensPerCorrect !== null
       ? 100 * (1 - item.tokensPerCorrect / base.tokensPerCorrect) : null;
@@ -75,7 +79,7 @@ export function score(rows, prices = {}, { against, minSaving = 0, maxSlowdown, 
       : maxSlowdown !== undefined && slowdownPct > maxSlowdown + 1e-10 ? 'too slow'
       : minTokenSaving !== undefined && (tokenSavingPct === null || tokenSavingPct + 1e-10 < minTokenSaving) ? 'insufficient token savings'
       : saving > 0 && saving + 1e-10 >= minSaving ? 'pass' : 'insufficient savings';
-    return { ...item, comparison, savingPct: saving, tokenSavingPct, slowdownPct, breakEvenRate };
+    return { ...item, comparison, savingPct: saving, totalSavingPct, tokenSavingPct, slowdownPct, breakEvenRate };
   });
 }
 

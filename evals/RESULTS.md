@@ -1,5 +1,59 @@
 # Eval results
 
+## 23 de diciembre de 2026 · Diez tareas en serie con parches de Luna
+
+**MARS gastó un 92,86 % menos de créditos estimados que Sol directo y tardó un 17,15 % más de media.** El coste por acierto bajó un 93,57 %, por encima del objetivo del 93,34 %. El tiempo y la calidad siguen pendientes. MARS dejó dos revisiones abiertas y en una de ellas modificó un archivo fuera del alcance previsto.
+
+| Métrica de la ejecución original | MARS | Sol directo |
+| --- | ---: | ---: |
+| Tareas que pasaron las pruebas | 10/10 | 9/10 |
+| Tareas aprobadas por el revisor | 8/10 | No aplica |
+| Créditos estimados totales | 2,7093 | 37,9338 |
+| Créditos por acierto | 0,2709 | 4,2149 |
+| Tokens totales | 506.850 | 1.097.636 |
+| Media (s) | 64,64 | 55,18 |
+| Mediana (s) | 57,65 | 50,07 |
+
+| Registro | MARS (s) | Sol (s) | Créditos MARS | Créditos Sol | Llamadas MARS | Revisión MARS | Pruebas Sol |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| [lru-cache-recency](results/2026-12-23T13-57-58-304Z-35936.jsonl) | 38,46 | 49,20 | 0,2022 | 3,0662 | 2 | Aprobada | Pasa |
+| [money-half-away](results/2026-12-23T13-59-31-086Z-11820.jsonl) | 95,21 | 49,51 | 0,3619 | 4,7199 | 4 | Aprobada | Pasa |
+| [retry-async-rejection](results/2026-12-23T14-02-00-695Z-13788.jsonl) | 29,54 | 38,05 | 0,1758 | 2,5821 | 2 | Aprobada | Pasa |
+| [monthly-month-end](results/2026-12-23T14-03-13-087Z-14260.jsonl) | 42,41 | 45,10 | 0,2025 | 3,1362 | 2 | Aprobada | Falla |
+| [duration-decimal](results/2026-12-23T14-04-45-680Z-35364.jsonl) | 50,75 | 59,92 | 0,2175 | 3,8521 | 2 | Aprobada | Pasa |
+| [interval-merge](results/2026-12-23T14-06-41-152Z-13540.jsonl) | 41,31 | 50,64 | 0,1991 | 3,3870 | 2 | Aprobada | Pasa |
+| [mars-review-verdict](results/2026-12-23T14-08-17-968Z-38992.jsonl) | 87,23 | 77,06 | 0,2854 | 5,0449 | 4 | Abierta | Pasa |
+| [csv-quotes](results/2026-12-23T14-11-06-171Z-37136.jsonl) | 64,56 | 48,31 | 0,3023 | 3,1017 | 3 | Aprobada | Pasa |
+| [semver-prerelease-order](results/2026-12-23T14-13-03-864Z-31480.jsonl) | 98,62 | 66,74 | 0,3779 | 4,4585 | 4 | Aprobada | Pasa |
+| [mars-eval-cost](results/2026-12-23T14-15-54-142Z-36136.jsonl) | 98,30 | 67,24 | 0,3845 | 4,5851 | 4 | Abierta | Pasa |
+
+- MARS fue más rápido en las cinco tareas resueltas en dos llamadas y más lento en las otras cinco. En fin de mes, Sol convirtió el año 0000 en 1900.
+- En `mars-review-verdict`, el revisor detectó que un flujo de compilación con una lista vacía de revisiones podía quedar bloqueado. Añadimos una [prueba de regresión](tasks/mars-review-verdict/hidden/hidden.test.mjs) tras ejecutar ese par. La referencia la superó y ambos parches guardados fallaron en copias limpias. **Con esta prueba adicional, los aciertos bajan a 9/10 para MARS y 8/10 para Sol.** Los registros y la tabla conservan la puntuación original.
+- En `mars-eval-cost`, el revisor señaló un posible desbordamiento en la suma de costes. La tarea permitía editar código y pruebas. MARS también cambió una frase del README en la copia temporal. El evaluador ahora cuenta las ejecuciones con cambios fuera de alcance al comparar la calidad.
+- El ahorro total incluye todos los intentos. El ahorro por acierto divide el gasto de cada estrategia por sus tareas correctas, incluidas las que pasaron las pruebas con revisión abierta.
+
+### Método y reproducción
+
+Se compiló [fcfee45](https://github.com/ALVZ93/mars/tree/fcfee45) en Windows, con las pruebas ampliadas de fechas y SemVer. Se midieron de nuevo las dos estrategias en proyectos temporales separados, alternando el orden sin concurrencia. No se registraron errores HTTP 429. Luna implementó y revisó en sesiones independientes. Terra no tuvo que intervenir. Una observación por tarea y estrategia no permite aislar el efecto del cambio de configuración.
+
+Para recalcular las cifras originales sin consumir cuota, ejecuta desde la raíz el siguiente comando. Devuelve 1 al incumplirse los objetivos de calidad y tiempo.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T13-57-58-304Z-35936.jsonl evals/results/2026-12-23T13-59-31-086Z-11820.jsonl evals/results/2026-12-23T14-02-00-695Z-13788.jsonl evals/results/2026-12-23T14-03-13-087Z-14260.jsonl evals/results/2026-12-23T14-04-45-680Z-35364.jsonl evals/results/2026-12-23T14-06-41-152Z-13540.jsonl evals/results/2026-12-23T14-08-17-968Z-38992.jsonl evals/results/2026-12-23T14-11-06-171Z-37136.jsonl evals/results/2026-12-23T14-13-03-864Z-31480.jsonl evals/results/2026-12-23T14-15-54-142Z-36136.jsonl
+```
+
+Para repetir con cuota de modelo tras compilar, ejecuta lo siguiente en PowerShell. La versión actual incluye el caso adicional de compilación.
+
+```powershell
+$tasks = @('lru-cache-recency', 'money-half-away', 'retry-async-rejection', 'monthly-month-end', 'duration-decimal', 'interval-merge', 'mars-review-verdict', 'csv-quotes', 'semver-prerelease-order', 'mars-eval-cost')
+$mars = 'xr-luna-luna-fallback-terra-auto-repair1'
+for ($i = 0; $i -lt $tasks.Count; $i++) {
+  $conditions = if ($i % 2 -eq 0) { "$mars,baseline" } else { "baseline,$mars" }
+  node evals/run.mjs --conditions $conditions --prompt contract --timeout 300000 $tasks[$i]
+  if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
 ## 23 de diciembre de 2026 · Repetición de las cinco tareas con correcciones
 
 **MARS pasó de 114,89 a 79,66 segundos de media y de 5,20 a 1,65 créditos estimados.** En estas cinco tareas la última tanda consumió un 92,20 % menos de créditos que Sol directo, pero tardó un 27,72 % más. Dos revisiones quedaron abiertas. Sigue pendiente igualar el tiempo de Sol con un ahorro mínimo del 93,34 % y sin perder calidad.
