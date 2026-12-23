@@ -1,5 +1,57 @@
 # Eval results
 
+## 23 de diciembre de 2026 · Diez tareas en serie frente a Sol directo
+
+**MARS ahorró un 84,48 % de créditos estimados y tardó un 32,04 % más de media.** Se completaron los 20 intentos sin errores HTTP 429 registrados. Las dos estrategias pasaron todas las pruebas visibles y ocultas. MARS dejó dos revisiones abiertas. No se alcanzó el objetivo de igualar el tiempo medio de Sol manteniendo el ahorro del 93,34 % de la muestra de diez tareas del 16 de diciembre.
+
+| Métrica | MARS | Sol directo |
+| --- | ---: | ---: |
+| Tareas que pasaron las pruebas | 10/10 | 10/10 |
+| Aprobaciones del revisor | 8/10 | No aplica |
+| Créditos estimados | 6,1377 | 39,5581 |
+| Tokens totales | 837.159 | 1.111.191 |
+| Media (s) | 77,63 | 58,79 |
+| Mediana (s) | 72,39 | 52,09 |
+
+| Registro | MARS (s) | Sol (s) | Créditos MARS | Créditos Sol | Llamadas MARS | Revisión MARS |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [lru-cache-recency](results/2026-12-23T08-41-29-663Z-37204.jsonl) | 39,41 | 45,93 | 0,2075 | 2,9344 | 2 | Aprobada |
+| [money-half-away](results/2026-12-23T08-43-00-108Z-17768.jsonl) | 105,36 | 46,37 | 0,3806 | 4,4516 | 5 | Aprobada |
+| [retry-async-rejection](results/2026-12-23T08-45-36-873Z-37840.jsonl) | 30,26 | 45,22 | 0,1797 | 3,3208 | 2 | Aprobada |
+| [monthly-month-end](results/2026-12-23T08-46-57-537Z-36180.jsonl) | 135,11 | 39,43 | 3,7166 | 2,7715 | 6 | Aprobada tras recurrir a Sol |
+| [duration-decimal](results/2026-12-23T08-49-56-950Z-27372.jsonl) | 50,59 | 80,73 | 0,1971 | 5,1676 | 2 | Aprobada |
+| [interval-merge](results/2026-12-23T08-52-13-537Z-37008.jsonl) | 38,04 | 53,91 | 0,1988 | 3,5224 | 2 | Aprobada |
+| [mars-review-verdict](results/2026-12-23T08-53-50-354Z-35208.jsonl) | 113,41 | 72,82 | 0,4065 | 4,4838 | 4 | Abierta |
+| [csv-quotes](results/2026-12-23T08-57-00-669Z-38448.jsonl) | 43,57 | 50,26 | 0,1586 | 3,3969 | 2 | Aprobada |
+| [semver-prerelease-order](results/2026-12-23T08-58-39-761Z-31544.jsonl) | 94,19 | 62,99 | 0,2904 | 3,7616 | 4 | Aprobada |
+| [mars-eval-cost](results/2026-12-23T09-01-21-855Z-10768.jsonl) | 126,36 | 90,25 | 0,4020 | 5,7475 | 4 | Abierta |
+
+- En las cinco tareas con dos llamadas, MARS tardó 40,37 s de media frente a 55,21 s de Sol. En las otras cinco necesitó entre cuatro y seis llamadas y tardó 114,89 s frente a 62,37 s. La clasificación es posterior a la ejecución.
+- La única intervención de Sol como respaldo, en `monthly-month-end`, costó unos 3,41 créditos. Esa llamada representa el 55,6 % de los créditos estimados de MARS y está incluida en los totales.
+- El revisor dejó abiertas dos objeciones sobre el tratamiento de revisiones mal formadas en `mars-review-verdict` y el recuento de tokens cuando faltan precios en `mars-eval-cost`. Las pruebas superadas no resuelven esas objeciones.
+
+### Método y reproducción
+
+Se compiló [cacb9a6](https://github.com/ALVZ93/mars/tree/cacb9a6) en Windows. Cada estrategia recibió un proyecto temporal independiente con la prueba LRU ampliada. Se alternó quién empezaba y se ejecutó una sola estrategia a la vez. Se midieron de nuevo los dos lados de cada par. Las duraciones excluyen la preparación y la calificación externa. Hay una observación por estrategia y tarea. La ausencia de errores 429 en esta tanda no permite atribuirla únicamente a la menor concurrencia.
+
+Para recalcular sin gastar cuota, ejecuta desde la raíz el siguiente comando. Devuelve 1 al incumplirse los objetivos.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T08-41-29-663Z-37204.jsonl evals/results/2026-12-23T08-43-00-108Z-17768.jsonl evals/results/2026-12-23T08-45-36-873Z-37840.jsonl evals/results/2026-12-23T08-46-57-537Z-36180.jsonl evals/results/2026-12-23T08-49-56-950Z-27372.jsonl evals/results/2026-12-23T08-52-13-537Z-37008.jsonl evals/results/2026-12-23T08-53-50-354Z-35208.jsonl evals/results/2026-12-23T08-57-00-669Z-38448.jsonl evals/results/2026-12-23T08-58-39-761Z-31544.jsonl evals/results/2026-12-23T09-01-21-855Z-10768.jsonl
+```
+
+Para repetir con cuota de modelo tras compilar, ejecuta en PowerShell lo siguiente.
+
+```powershell
+$tasks = @('lru-cache-recency', 'money-half-away', 'retry-async-rejection', 'monthly-month-end', 'duration-decimal', 'interval-merge', 'mars-review-verdict', 'csv-quotes', 'semver-prerelease-order', 'mars-eval-cost')
+$mars = 'xr-luna-luna-fallback-sol-draft-repair1'
+for ($i = 0; $i -lt $tasks.Count; $i++) {
+  $conditions = if ($i % 2 -eq 0) { "$mars,baseline" } else { "baseline,$mars" }
+  node evals/run.mjs --conditions $conditions --prompt contract --timeout 300000 $tasks[$i]
+  if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
 ## 23 de diciembre de 2026 · Borradores y pruebas de la caché LRU
 
 **En una ejecución por estrategia con el contrato LRU aclarado, MARS tardó un 46,7 % menos y consumió un 94,7 % menos de créditos estimados que Sol directo.** Ambos pasaron todas las pruebas. Esta comparación solo cubre LRU. La tanda completa de diez tareas tuvo errores del proveedor y sigue pendiente demostrar la paridad de tiempo en el conjunto.
