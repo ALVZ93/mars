@@ -1,4 +1,4 @@
-/** Least-recently-used cache. Reading or writing a key makes it the most recent; the oldest key is evicted. */
+/** get() and set() make a key most recent. has() only checks membership and preserves eviction order. The oldest key is evicted. */
 export class LruCache {
   #map = new Map();
   constructor(capacity) {

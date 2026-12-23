@@ -7,15 +7,16 @@ export function chooseEditMode(files: ReadonlyMap<string, string>): 'draft' | 'p
   return sources.length === 1 && Buffer.byteLength(sources[0]![1]) >= 1024 ? 'patch' : 'draft';
 }
 
-const draft = z.strictObject({
+const draft = (paths?: string[]) => z.strictObject({
   summary: z.string().max(1000),
   edits: z.array(z.strictObject({
-    path: z.string(),
+    path: paths ? z.enum(paths) : z.string(),
     content: z.string().min(1).describe('Complete replacement source, or ONLY new tests to append for test files.'),
-  })).min(1).max(12),
+  })).min(1).max(Math.min(12, paths?.length ?? 12)).describe('One entry per changed file. Combine all new tests for a file in a single entry.'),
 });
 
-export const draftSchema = z.toJSONSchema(draft);
+const draftOutput = draft();
+export const draftSchema = (paths: string[]) => z.toJSONSchema(draft(paths));
 
 export function syntaxDiagnostic(output: string) {
   const line = /^[ \t]*SyntaxError(?: \[Error\])?: (?:missing |Unexpected |Invalid or unexpected |Unterminated |Identifier )[^\r\n]*/im.exec(output)?.[0];
@@ -75,7 +76,7 @@ export function planPatch(output: unknown, originals: ReadonlyMap<string, string
 }
 
 export function planDraft(output: unknown, originals: ReadonlyMap<string, string>, correction = false) {
-  const parsed = draft.safeParse(output);
+  const parsed = draftOutput.safeParse(output);
   if (!parsed.success) throw new MarsError('ToolExecutionError', 'Invalid structured edit proposal.');
   const planned = new Map<string, string>();
   let bytes = 0;

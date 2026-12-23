@@ -189,6 +189,11 @@ for (const mode of ['patch', 'draft']) test(`auto selects and records ${mode} in
   const instance = await mars(t, root, implementer, reviewer, config, options);
   await instance.runWorkflow('cross-review', 'fix addition');
   assert.equal(implementer.prompts.length, 1);
+  if (mode === 'draft') {
+    const edits = implementer.prompts[0].schema.properties.edits;
+    assert.deepEqual(edits.items.properties.path.enum, config.contextFiles);
+    assert.equal(edits.maxItems, config.contextFiles.length);
+  }
   assert.equal(instance.lastRun.agents.autoEdits, mode);
   assert.match(renderReceipt([instance.lastRun]), new RegExp('Automatic edit selection: .*' + mode));
   assert.equal(receiptVerdict(instance.lastRun).ok, true);

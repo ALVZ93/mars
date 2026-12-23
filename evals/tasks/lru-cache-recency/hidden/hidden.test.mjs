@@ -6,6 +6,13 @@ test("reading refreshes recency", () => {
   const c = new LruCache(2); c.set("a", 1).set("b", 2); c.get("a"); c.set("c", 3);
   assert.deepEqual([c.has("a"), c.has("b"), c.has("c")], [true, false, true]);
 });
+test("membership checks preserve eviction order", () => {
+  const c = new LruCache(2);
+  c.set("a", 1).set("b", 2);
+  assert.equal(c.has("a"), true);
+  c.set("c", 3);
+  assert.deepEqual([c.has("a"), c.has("b"), c.has("c")], [false, true, true]);
+});
 test("updating an existing key does not evict others", () => {
   const c = new LruCache(2); c.set("a", 1).set("b", 2).set("a", 10);
   assert.deepEqual([c.get("a"), c.get("b"), c.size], [10, 2, 2]);

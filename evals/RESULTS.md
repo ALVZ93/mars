@@ -1,5 +1,31 @@
 # Eval results
 
+## 23 de diciembre de 2026 · Borradores y pruebas de la caché LRU
+
+**En una ejecución por estrategia con el contrato LRU aclarado, MARS tardó un 46,7 % menos y consumió un 94,7 % menos de créditos estimados que Sol directo.** Ambos pasaron todas las pruebas. Esta comparación solo cubre LRU. La tanda completa de diez tareas tuvo errores del proveedor y sigue pendiente demostrar la paridad de tiempo en el conjunto.
+
+| Estrategia | Tiempo (s) | Tokens | Créditos estimados |
+| --- | ---: | ---: | ---: |
+| [MARS](results/2026-12-23T07-20-12-611Z-33240.jsonl) | 38,678 | 35.690 | 0,205875 |
+| [Sol directo](results/2026-12-23T07-22-09-490Z-27676.jsonl) | 72,625 | 127.689 | 3,920775 |
+
+Luna implementó y revisó en dos sesiones, sin correcciones. La nueva [prueba de LRU](tasks/lru-cache-recency/hidden/hidden.test.mjs) comprueba que consultar la pertenencia con `has()` conserva el orden de expulsión. El comentario público de la tarea ahora especifica ese comportamiento, que ya tenía la referencia. Un parche aprobado durante la repetición anterior pasó las cinco pruebas originales y falló la sexta al reproducirlo en una copia limpia. Conservamos las puntuaciones de la [versión anterior](https://github.com/ALVZ93/mars/tree/0fa4cfb/evals/tasks/lru-cache-recency).
+
+### Otros intentos de la misma sesión
+
+- **Diez tareas en cuatro lotes.** Probamos instrucciones adicionales sobre límites numéricos, estado y evidencia para los hallazgos. Cuatro tareas terminaron verificadas, cuatro sufrieron errores HTTP 429 y dos generaron borradores inválidos. Faltan datos de consumo en las cuatro llamadas interrumpidas. El coste total es desconocido. Descartamos esas instrucciones. [CSV y SemVer](results/2026-12-23T07-06-32-931Z-17448.jsonl) · [LRU, redondeo y recibos](results/2026-12-23T07-06-33-404Z-33044.jsonl) · [Duraciones, meses e intervalos](results/2026-12-23T07-06-33-781Z-2668.jsonl) · [Reintentos y costes](results/2026-12-23T07-06-37-089Z-22948.jsonl).
+- **Repetición de los seis fallos en dos lotes.** Volvimos a las instrucciones previas y limitamos el esquema a los archivos suministrados con una entrada por archivo como indicación y un máximo de doce. MARS sigue rechazando rutas duplicadas al validar. Pasaron las pruebas originales 6/6, con cinco aprobaciones y una revisión abierta en `mars-review-verdict`. Media de 152,49 s y 2,242 créditos estimados en total. El caso LRU de esta tanda es el que falló al ampliar las pruebas. [Costes y recibos](results/2026-12-23T07-12-46-521Z-4448.jsonl) · [LRU, redondeo, CSV y SemVer](results/2026-12-23T07-14-57-387Z-27928.jsonl).
+
+Todas las ejecuciones usaron proyectos temporales, un límite de 300 s y las tarifas del 13 de diciembre. La concurrencia y la carga variaron. Las repeticiones se seleccionaron por sus fallos y no reemplazan resultados anteriores. Para recalcular las tres tandas por separado sin consumir cuota, ejecuta desde la raíz los siguientes comandos.
+
+```sh
+node evals/score.mjs --json --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T07-06-32-931Z-17448.jsonl evals/results/2026-12-23T07-06-33-404Z-33044.jsonl evals/results/2026-12-23T07-06-33-781Z-2668.jsonl evals/results/2026-12-23T07-06-37-089Z-22948.jsonl
+node evals/score.mjs --json --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T07-12-46-521Z-4448.jsonl evals/results/2026-12-23T07-14-57-387Z-27928.jsonl
+node evals/score.mjs --json --prices evals/codex-credits-2026-12-13.json --against openai-codex:gpt-5.6-sol --min-saving 91.6 --max-slowdown 0 evals/results/2026-12-23T07-20-12-611Z-33240.jsonl evals/results/2026-12-23T07-22-09-490Z-27676.jsonl
+```
+
+Para repetir la comparación LRU con cuota de modelo tras compilar, ejecuta `node evals/run.mjs --conditions xr-luna-luna-fallback-sol-draft-repair1,baseline --prompt contract --timeout 300000 lru-cache-recency`.
+
 ## 16 de diciembre de 2026 · Diez tareas con Luna en dos sesiones
 
 **MARS ajustado consumió un 93,34 % menos de créditos estimados que Sol directo y tardó un 15,88 % más de media.** Fue más rápido en siete tareas. Las tres estrategias pasaron todas las pruebas del proyecto y las ocultas. La revisión de LRU quedó abierta en las dos tandas de MARS. El objetivo conjunto de tiempo, coste y calidad sigue pendiente.
