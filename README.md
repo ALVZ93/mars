@@ -33,9 +33,9 @@ mars run "La página 1 muestra los elementos de la página 2" --workflow bugfix 
 
 ### Controlar el coste por tarea
 
-En la última [comparación de diez tareas en serie](evals/RESULTS.md), MARS con Luna gastó 2,71 créditos estimados frente a 37,93 de Sol directo. Ahorró un 92,86 % en total. Fue más rápido en cinco tareas y tardó 64,64 segundos de media frente a 55,18 de Sol.
+En la [comparación de diez tareas con controles nuevos](evals/RESULTS.md), MARS con Luna gastó 4,35 créditos estimados frente a 40,24 de Sol directo. Ahorró un 89,19 % en total. Fue más rápido en seis tareas y tardó 79,21 segundos de media frente a 69,50 de Sol.
 
-MARS obtuvo ocho aprobaciones, dejó dos revisiones abiertas y cambió un archivo fuera de alcance en una tarea temporal. Una prueba adicional confirmó un fallo en ambos parches de revisión. Al incluirla, MARS pasa nueve tareas y Sol ocho. Los [registros originales](evals/RESULTS.md) conservan la puntuación previa a esa comprobación.
+MARS pasó las pruebas en diez tareas y obtuvo ocho aprobaciones. Sol pasó nueve tareas. Ninguna de las tres variantes evaluadas igualó el tiempo de Sol con el ahorro previsto. Los [resultados](evals/RESULTS.md) incluyen los reintentos y las limitaciones de cada comparación.
 
 El [laboratorio sintético](evals/synthetic/README.md) compara Luna y Terra sobre las mismas 100 soluciones. Ambos detectaron los 50 fallos introducidos. Luna consumió 5,60 créditos estimados y Terra 46,51 en la fase de revisión. Las [comparaciones de coste y tiempo](evals/RESULTS.md) detallan las limitaciones de cada muestra.
 

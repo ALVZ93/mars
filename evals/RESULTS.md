@@ -1,5 +1,49 @@
 # Eval results
 
+## 23 de diciembre de 2026 · Tres ajustes del primer borrador
+
+**Ningún ajuste igualó el tiempo medio de Sol con un ahorro mínimo del 93,34 % por acierto.** En la primera comparación, MARS fue más rápido en seis tareas y pasó las diez. Las otras cuatro elevaron su media a 79,21 s frente a 69,50 s de Sol. Los dos modelos recibieron las pruebas ampliadas de fechas, SemVer y revisión.
+
+| Variante | Aciertos | Revisiones abiertas | Media (s) | Créditos estimados | Ahorro total | Ahorro por acierto |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol directo | 9/10 | — | 69,50 | 40,2376 | — | — |
+| A · Aviso general | 10/10 | 2 | 79,21 | 4,3486 | 89,19 % | 90,27 % |
+| [B · Aviso selectivo](results/2026-12-23T17-26-32-000Z-38316.jsonl) | 10/10 | 1 | 87,54 | 7,3480 | 81,74 % | 83,56 % |
+| [C · Contexto actualizado](results/2026-12-23T17-43-05-342Z-8768.jsonl) y [reintentos](results/2026-12-23T19-29-06-968Z-10112.jsonl) | 9/10 | 2 | 79,49 | 5,0295 | 87,50 % | 87,50 % |
+
+### Comparación inicial con controles nuevos
+
+| Registro | A (s) | Sol (s) | Llamadas de A | Revisión de A | Pruebas Sol |
+| --- | ---: | ---: | ---: | --- | --- |
+| [lru-cache-recency](results/2026-12-23T16-59-25-415Z-38268.jsonl) | 44,19 | 46,72 | 2 | Aprobada | Pasa |
+| [money-half-away](results/2026-12-23T17-01-03-783Z-28464.jsonl) | 51,76 | 58,60 | 2 | Aprobada | Pasa |
+| [retry-async-rejection](results/2026-12-23T17-02-59-980Z-38304.jsonl) | 31,22 | 48,12 | 2 | Aprobada | Pasa |
+| [monthly-month-end](results/2026-12-23T17-04-26-079Z-38844.jsonl) | 120,39 | 69,34 | 5 | Aprobada | Pasa |
+| [duration-decimal](results/2026-12-23T17-07-46-829Z-13108.jsonl) | 125,06 | 90,79 | 5 | Abierta | Pasa |
+| [interval-merge](results/2026-12-23T17-11-30-272Z-39232.jsonl) | 38,25 | 55,66 | 2 | Aprobada | Pasa |
+| [mars-review-verdict](results/2026-12-23T17-13-09-891Z-10760.jsonl) | 76,39 | 101,53 | 2 | Aprobada | Pasa |
+| [csv-quotes](results/2026-12-23T17-16-14-405Z-39716.jsonl) | 128,37 | 59,25 | 6 | Aprobada | Pasa |
+| [semver-prerelease-order](results/2026-12-23T17-19-28-820Z-25988.jsonl) | 69,40 | 71,06 | 3 | Aprobada | Falla |
+| [mars-eval-cost](results/2026-12-23T17-21-57-992Z-31192.jsonl) | 107,07 | 93,92 | 4 | Abierta | Pasa |
+
+- **A** pidió limitar los cambios y comprobar comparaciones exactas, desbordamientos y valores ausentes. Sol falló la prueba de precisión de SemVer. MARS necesitó a Terra en CSV y dejó abiertas duraciones y cálculo de costes.
+- **B** limitó el aviso numérico a fuentes JavaScript y TypeScript con conversiones o validaciones numéricas. Terra intervino en CSV y cálculo de costes. En esta última tarea su llamada consumió 200.995 tokens de entrada y tardó 111 s.
+- **C** pidió revisar las excepciones documentadas y entregó al respaldo el contenido actual de los archivos de contexto. Terra intervino en cálculo de costes, con 84.212 tokens de entrada y 52 s en su llamada. MARS falló SemVer, dejó abiertas las revisiones de SemVer y redondeo, y modificó un README fuera de alcance en el proyecto temporal de revisión.
+
+Se ejecutaron 43 intentos en serie sobre proyectos temporales de Windows. En A se alternó el orden de MARS y Sol por tarea. B y C reutilizaron los mismos diez controles. En C el límite de uso interrumpió CSV, SemVer y cálculo de costes. Se repitieron esas tres tareas tras la renovación. La tabla incluye los diez intentos completos de C. El gasto de sus trece intentos es desconocido por falta de medición completa de los tres interrumpidos.
+
+La carga pudo variar y solo hay una observación completa por combinación. Se mantuvo la instrucción original del primer borrador. El cambio propuesto entrega los archivos actualizados al respaldo cuando hay contexto precargado. No se midió su efecto de forma aislada.
+
+### Recalcular desde la raíz sin gastar cuota
+
+Los dos primeros comandos comparan A y B con Sol. Devuelven 1 al incumplirse los objetivos. El tercero selecciona los siete intentos completados de C y los tres reintentos, sin filtrar por acierto.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T16-59-25-415Z-38268.jsonl evals/results/2026-12-23T17-01-03-783Z-28464.jsonl evals/results/2026-12-23T17-02-59-980Z-38304.jsonl evals/results/2026-12-23T17-04-26-079Z-38844.jsonl evals/results/2026-12-23T17-07-46-829Z-13108.jsonl evals/results/2026-12-23T17-11-30-272Z-39232.jsonl evals/results/2026-12-23T17-13-09-891Z-10760.jsonl evals/results/2026-12-23T17-16-14-405Z-39716.jsonl evals/results/2026-12-23T17-19-28-820Z-25988.jsonl evals/results/2026-12-23T17-21-57-992Z-31192.jsonl
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json --baseline-from evals/results/2026-12-23T16-59-25-415Z-38268.jsonl --baseline-from evals/results/2026-12-23T17-01-03-783Z-28464.jsonl --baseline-from evals/results/2026-12-23T17-02-59-980Z-38304.jsonl --baseline-from evals/results/2026-12-23T17-04-26-079Z-38844.jsonl --baseline-from evals/results/2026-12-23T17-07-46-829Z-13108.jsonl --baseline-from evals/results/2026-12-23T17-11-30-272Z-39232.jsonl --baseline-from evals/results/2026-12-23T17-13-09-891Z-10760.jsonl --baseline-from evals/results/2026-12-23T17-16-14-405Z-39716.jsonl --baseline-from evals/results/2026-12-23T17-19-28-820Z-25988.jsonl --baseline-from evals/results/2026-12-23T17-21-57-992Z-31192.jsonl evals/results/2026-12-23T17-26-32-000Z-38316.jsonl
+node --input-type=module -e "import fs from 'node:fs'; import {score} from './evals/score.mjs'; const prices=JSON.parse(fs.readFileSync('evals/codex-credits-2026-12-13.json')); const rows=process.argv.slice(1).flatMap((f,i)=>fs.readFileSync(f,'utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x)).filter(r=>i<2?r.status==='completed':r.condition==='baseline')); console.table(score(rows,prices,{against:'openai-codex:gpt-5.6-sol',minSaving:93.34,maxSlowdown:0}));" evals/results/2026-12-23T17-43-05-342Z-8768.jsonl evals/results/2026-12-23T19-29-06-968Z-10112.jsonl evals/results/2026-12-23T16-59-25-415Z-38268.jsonl evals/results/2026-12-23T17-01-03-783Z-28464.jsonl evals/results/2026-12-23T17-02-59-980Z-38304.jsonl evals/results/2026-12-23T17-04-26-079Z-38844.jsonl evals/results/2026-12-23T17-07-46-829Z-13108.jsonl evals/results/2026-12-23T17-11-30-272Z-39232.jsonl evals/results/2026-12-23T17-13-09-891Z-10760.jsonl evals/results/2026-12-23T17-16-14-405Z-39716.jsonl evals/results/2026-12-23T17-19-28-820Z-25988.jsonl evals/results/2026-12-23T17-21-57-992Z-31192.jsonl
+```
+
 ## 23 de diciembre de 2026 · Diez tareas en serie con parches de Luna
 
 **MARS gastó un 92,86 % menos de créditos estimados que Sol directo y tardó un 17,15 % más de media.** El coste por acierto bajó un 93,57 %, por encima del objetivo del 93,34 %. El tiempo y la calidad siguen pendientes. MARS dejó dos revisiones abiertas y en una de ellas modificó un archivo fuera del alcance previsto.
