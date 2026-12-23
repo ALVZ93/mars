@@ -13,8 +13,11 @@ export function monthlyDates(start, count) {
     const total = month - 1 + i;
     const y = year + Math.floor(total / 12);
     const m = total % 12;
-    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    result.push(new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10));
+    // Date.UTC maps years 0–99 to 1900–1999.
+    const occurrence = new Date(0);
+    occurrence.setUTCFullYear(y, m + 1, 0);
+    occurrence.setUTCDate(Math.min(day, occurrence.getUTCDate()));
+    result.push(occurrence.toISOString().slice(0, 10));
   }
   return result;
 }

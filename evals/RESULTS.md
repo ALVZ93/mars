@@ -1,5 +1,40 @@
 # Eval results
 
+## 23 de diciembre de 2026 · Repetición de las cinco tareas con correcciones
+
+**MARS pasó de 114,89 a 79,66 segundos de media y de 5,20 a 1,65 créditos estimados.** En estas cinco tareas la última tanda consumió un 92,20 % menos de créditos que Sol directo, pero tardó un 27,72 % más. Dos revisiones quedaron abiertas. Sigue pendiente igualar el tiempo de Sol con un ahorro mínimo del 93,34 % y sin perder calidad.
+
+| Estrategia | Media (s) | Créditos | Tokens | Llamadas de MARS | Revisiones abiertas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sol directo anterior | 62,37 | 21,2160 | 546.542 | — | — |
+| MARS anterior | 114,89 | 5,1960 | 663.860 | 23 | 2 |
+| [Parches de Luna](results/2026-12-23T13-28-52-376Z-38680.jsonl) | 89,42 | 1,8572 | 402.578 | 23 | 1 |
+| [Parches con comprobación de la misma causa](results/2026-12-23T13-36-52-542Z-13276.jsonl) | 79,66 | 1,6543 | 337.729 | 18 | 2 |
+
+Se seleccionaron las cinco tareas que habían requerido más de dos llamadas en la tanda de diez. Se reutilizaron los controles de esa misma tanda. Las dos repeticiones fueron en serie, en proyectos temporales separados, con un intento por tarea. La selección y la variación entre ejecuciones limitan la comparación. Los datos no permiten atribuir el cambio de tiempo a una sola instrucción.
+
+En las dos repeticiones se usó `--auto-edits` con Luna en sesiones separadas de implementación y revisión. MARS eligió borradores para las cinco propuestas iniciales y parches exactos para las correcciones. Terra quedó de respaldo y no intervino en ninguna de las diez ejecuciones. La primera tanda usó [9dceff0](https://github.com/ALVZ93/mars/tree/9dceff0). En la segunda se pidió a Luna que comprobara otras rutas afectadas por la misma causa al corregir un defecto. Las revisiones abiertas fueron la de fechas que pasan del año 9999 y la de agregación de tokens en el cálculo de costes. Son objeciones del revisor, no fallos confirmados por las pruebas.
+
+### Pruebas adicionales sobre los parches guardados
+
+Todas las estrategias pasaron las pruebas disponibles en el momento de cada ejecución. El revisor detectó un problema de precisión en SemVer en la primera tanda de parches. Ampliamos esa prueba antes de la segunda tanda y la de fechas después. Corregimos ambas referencias sin modificar el código inicial que reciben los modelos. Después aplicamos los ocho parches en copias limpias y ejecutamos de nuevo las pruebas ocultas. Los registros originales conservan sus calificaciones.
+
+| Prueba ampliada | Sol directo | MARS anterior | Parches | Parches y comprobación |
+| --- | --- | --- | --- | --- |
+| [Identificadores mayores que el entero seguro de JavaScript](tasks/semver-prerelease-order/hidden/hidden.test.mjs) | Pasa | Pasa | Falla | Pasa |
+| [Años con ceros iniciales y límite de cuatro cifras](tasks/monthly-month-end/hidden/hidden.test.mjs) | Falla | Pasa | Pasa | Pasa |
+
+### Reproducción
+
+Los dos primeros comandos recalculan las métricas de los registros originales sin gastar cuota. El código de salida 1 indica que no se cumplieron los objetivos. El tercero valida las referencias sin modelos. El último ejecuta de nuevo la segunda configuración con cuota de modelo tras compilar.
+
+```sh
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T08-43-00-108Z-17768.jsonl evals/results/2026-12-23T08-46-57-537Z-36180.jsonl evals/results/2026-12-23T08-53-50-354Z-35208.jsonl evals/results/2026-12-23T08-58-39-761Z-31544.jsonl evals/results/2026-12-23T09-01-21-855Z-10768.jsonl evals/results/2026-12-23T13-28-52-376Z-38680.jsonl
+node evals/score.mjs --json --against openai-codex:gpt-5.6-sol --min-saving 93.34 --max-slowdown 0 --prices evals/codex-credits-2026-12-13.json evals/results/2026-12-23T08-43-00-108Z-17768.jsonl evals/results/2026-12-23T08-46-57-537Z-36180.jsonl evals/results/2026-12-23T08-53-50-354Z-35208.jsonl evals/results/2026-12-23T08-58-39-761Z-31544.jsonl evals/results/2026-12-23T09-01-21-855Z-10768.jsonl evals/results/2026-12-23T13-36-52-542Z-13276.jsonl
+node evals/validate.mjs semver-prerelease-order monthly-month-end
+node evals/run.mjs --conditions xr-luna-luna-fallback-terra-auto-repair1 --prompt contract --timeout 300000 semver-prerelease-order monthly-month-end money-half-away mars-review-verdict mars-eval-cost
+```
+
 ## 23 de diciembre de 2026 · Diez tareas en serie frente a Sol directo
 
 **MARS ahorró un 84,48 % de créditos estimados y tardó un 32,04 % más de media.** Se completaron los 20 intentos sin errores HTTP 429 registrados. Las dos estrategias pasaron todas las pruebas visibles y ocultas. MARS dejó dos revisiones abiertas. No se alcanzó el objetivo de igualar el tiempo medio de Sol manteniendo el ahorro del 93,34 % de la muestra de diez tareas del 16 de diciembre.

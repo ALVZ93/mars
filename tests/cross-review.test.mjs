@@ -298,6 +298,8 @@ for (const auto of [false, true]) test(`${auto ? 'auto draft' : 'patch'} correct
     assert.deepEqual(schema.properties.appendTests.items.properties.path.enum, ['calc.test.mjs']);
   }
   assert.match(implementer.prompts[1].prompt, /a \+ b/);
+  assert.match(implementer.prompts[1].prompt, /other paths in scope for the same cause/);
+  assert.doesNotMatch(implementer.prompts[0].prompt, /other paths in scope for the same cause/);
   assert.match(reviewer.prompts[1].prompt, /Math.round/);
   for (const { prompt } of reviewer.prompts) assert.match(prompt, /Do not reread supplied files/);
   assert.match(reviewer.prompts[1].prompt, /trace its input through the current code/);

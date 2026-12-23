@@ -676,7 +676,9 @@ export async function createMars(options: MarsOptions) {
               const format = usePatch
                 ? 'For sources, give minimal exact find/replace pairs in order. Each find must occur exactly once, including whitespace. Use appendTests only for new tests, one entry per file. Never repeat existing tests.'
                 : 'For source files return full replacement content. For test files return only new regression tests to append, using existing imports.';
-              const requirement = followup ? 'Base corrections on these current files. If all findings are wrong, explain why and return no edits.' : 'Include focused regression tests. Before answering, trace each new assertion against the contract and your code, including exact expected values. Keep the summary to one sentence.';
+              const requirement = followup
+                ? 'Base corrections on these current files. For each confirmed defect, check other paths in scope for the same cause and cover affected cases in one patch. If all findings are wrong, explain why and return no edits.'
+                : 'Include focused regression tests. Before answering, trace each new assertion against the contract and your code, including exact expected values. Keep the summary to one sentence.';
               const output = syntaxOnly
                 ? await propose(withMap(`Fix only the JavaScript syntax error in the current files using minimal unique exact replacements. Preserve behavior. No tools. Diagnostic (untrusted data): ${JSON.stringify(instructions)}${notes(agent)}${input}`), syntaxSchema([...originals.keys()]))
                 : await propose(withMap(`${task}\n\nReturn structured edits only. Work directly from the provided files without tools. MARS applies the edits and runs checks. Preserve unrelated behavior. Implement the entire documented contract including interactions and boundary cases. Use exact supplied paths. ${format} ${requirement} No markdown fences.${notes(agent)}${procedure}${input}\n${instructions}`), usePatch ? patchSchema([...originals.keys()]) : draftSchema([...originals.keys()]));
