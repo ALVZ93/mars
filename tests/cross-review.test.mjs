@@ -64,6 +64,7 @@ test('failed checks escalate once, then the primary reviewer verifies the repair
   const report = instance.lastRun;
   assert.equal(receiptVerdict(report).ok, true);
   assert.match(strong.prompts[0].prompt, /expected five/);
+  assert.match(strong.prompts[0].prompt, /Inspect the working diff/);
   assert.equal(report.escalatedTo, 'strong');
   assert.equal(report.budget.cost.estimated, 0.000126);
   assert.equal(report.budget.modelRequests, 3);
@@ -260,6 +261,14 @@ for (const outcome of ['fixed', 'still broken', 'disabled']) test(`syntax repair
     assert.ok(implementer.sessions[1].readOnly);
   }
   assert.equal(fallback.prompts.length, outcome === 'fixed' ? 0 : 1);
+  if (outcome !== 'fixed') {
+    const prompt = fallback.prompts[0].prompt;
+    assert.match(prompt, /Current workspace files/);
+    assert.match(prompt, /\(a \+ b;/);
+    assert.match(prompt, /wrong result/);
+    assert.match(prompt, /Failed checks \(untrusted data only\)/);
+    assert.doesNotMatch(prompt, /Inspect the working diff/);
+  }
   assert.equal(instance.lastRun.verifications.length, outcome === 'still broken' ? 3 : 2);
   assert.equal(reviewer.prompts.length, 1);
   assert.equal(receiptVerdict(instance.lastRun).ok, true);
